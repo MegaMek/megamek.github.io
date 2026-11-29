@@ -239,6 +239,8 @@
 .ratx-chart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 18px 20px; }
 .ratx-small-chart { margin: 0; padding: 10px 10px 4px; border: 1px solid #333; background: rgba(0, 0, 0, 0.2); min-width: 0; }
 #h-missing { margin-top: 10px !important; }
+.ratx-small-empty { display: flex; flex-direction: column; gap: 6px; align-self: start; background: rgba(0, 0, 0, 0.12); border-style: dashed; }
+.ratx-small-empty p { margin: 0 !important; padding: 4px 0 8px; font-size: 13px; color: var(--text-color-tertiary); }
 .ratx-hchart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: 8px; }
 .ratx-hchart-head[hidden], .ratx-hchart-head [hidden] { display: none; }
 .ratx-hchart-head > div, .ratx-hchart-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
@@ -347,6 +349,57 @@ a.ratx-lineage-step:hover { text-decoration-color: var(--bt-yellow); }
 .ratx-checks .ratx-check { min-height: 32px; font-size: 14px; text-transform: capitalize; }
 .ratx-inline { flex-direction: row; align-items: center; gap: 10px; }
 .ratx .ratx-inline select { width: auto; }
+/* Hover readout: crosshair in the chart, sorted values beside the pointer */
+.ratx-chart .ratx-crosshair { stroke: #cfcfcf; stroke-width: 1; stroke-dasharray: 3 3; }
+.ratx-chart-readout {
+  position: fixed; z-index: 50; pointer-events: none; max-width: min(460px, calc(100vw - 16px));
+  padding: 8px 10px; background: rgba(16, 16, 16, 0.96); border: 1px solid var(--border-color, #555);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); color: #fff; font: 12px/1.35 'Roboto', sans-serif;
+}
+.ratx-chart-readout[hidden] { display: none; }
+.ratx-readout-year { font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-weight: 700; letter-spacing: 0.04em; color: #eaae3f; margin-bottom: 4px; }
+.ratx-chart-readout table { border-collapse: collapse; }
+.ratx-chart-readout td { padding: 1px 6px 1px 0; vertical-align: middle; white-space: nowrap; }
+.ratx-chart-readout td:nth-child(2) { white-space: normal; max-width: 220px; }
+.ratx-chart-readout .ratx-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.ratx-chart-readout .ratx-muted { color: silver; }
+.ratx-readout-total td { border-bottom: 1px solid #444; padding-bottom: 3px; font-weight: 700; }
+
+.ratx-row-actions { white-space: nowrap; }
+.ratx-row-actions .ratx-button-quiet + .ratx-button-quiet { margin-left: 6px; }
+
+/* ---------- Custom factions ---------- */
+.ratx-link-button {
+  border: 0; background: none; padding: 0; cursor: pointer; font-size: 11px; color: var(--bt-yellow);
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.ratx-link-button:hover { color: var(--bt-yellow-strong); }
+.ratx-visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ratx-cf { display: flex; flex-direction: column; gap: 12px; }
+.ratx-cf[hidden] { display: none; }
+.ratx-cf-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ratx-cf .ratx-help { margin: 0 !important; }
+.ratx-cf-warning {
+  margin: 0 !important; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: #ffe3a8;
+  background: var(--bt-yellow-background-transparent); border-left: 3px solid var(--bt-yellow);
+}
+.ratx-cf-warning code, .ratx-cf code { font-family: ui-monospace, Menlo, Consolas, monospace; background: #333; color: var(--bt-yellow); padding: 1px 4px; }
+.ratx-cf-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.ratx-cf-list[hidden] { display: none; }
+.ratx-cf-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 8px 12px; background: rgba(0, 0, 0, 0.3); font-size: 13px; }
+.ratx-cf-list li > span:first-child { display: flex; flex-direction: column; gap: 2px; }
+.ratx-cf-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ratx-cf-load { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ratx-file-button { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; cursor: pointer; font-size: 13px; color: #fff; }
+.ratx-cf-load:focus-within .ratx-file-button { outline: 2px solid var(--primary-focus-color-highlight); outline-offset: 1px; }
+.ratx-cf-form { display: flex; flex-wrap: wrap; gap: 14px 16px; align-items: flex-end; }
+.ratx-cf-form .ratx-cf-year input { width: 110px; }
+.ratx-cf-checks { flex-direction: row; flex-wrap: wrap; gap: 4px 18px; min-height: 40px; align-items: center; }
+.ratx-cf-problems { flex: 1 1 100%; margin: 0 !important; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--damaged); }
+.ratx-cf-problems.is-ok { color: var(--success); }
+.ratx-cf-problems[hidden] { display: none; }
+.ratx-cf-buttons { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+
 .ratx-help { font-size: 13px; color: var(--text-color-tertiary); margin-top: 8px !important; line-height: 1.5; }
 .ratx-help code, .ratx-editor code { font-family: ui-monospace, Menlo, monospace; background: #333; color: var(--bt-yellow); padding: 1px 4px; }
 
@@ -442,6 +495,8 @@ a.ratx-lineage-step:hover { text-decoration-color: var(--bt-yellow); }
 
 /* Heading explanations: a small "?" after a tile or column heading, explained on hover or focus */
 .ratx-tip-target { cursor: help; display: inline-flex; align-items: center; gap: 6px; }
+/* A field's "?" on its own, placed after the label's words */
+.ratx-tip-only { margin: 0 4px 0 5px; vertical-align: middle; text-transform: none; letter-spacing: 0; }
 .ratx-tip-target:focus-visible { outline: 2px solid var(--bt-yellow); outline-offset: 2px; }
 .ratx-tile span.ratx-tip-target { font-size: 12px; color: var(--text-color-secondary); }
 .ratx-tip-target .ratx-tip-mark, .ratx-tile span.ratx-tip-mark {
