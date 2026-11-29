@@ -20,7 +20,7 @@ scripts:
     <nav class="ratx-sections" aria-label="Sections">
       <button type="button" class="ratx-section is-current" data-section="units" aria-current="page">Units</button>
       <button type="button" class="ratx-section" data-section="factions">Factions</button>
-      <span class="ratx-section is-soon" title="Who is at war or allied in a given year, as a timeline. Coming next. Each faction's page already lists its own wars and alliances.">Wars and alliances <small>soon</small></span>
+      <button type="button" class="ratx-section" data-section="wars">Wars and alliances</button>
     </nav>
   </div>
 
@@ -449,6 +449,55 @@ scripts:
         <div id="ux-list" class="ux-list"></div>
       </aside>
       <article class="ux-detail" id="ux-detail" aria-live="polite"></article>
+    </div>
+  </div>
+
+  <!-- Section: Wars and alliances. Built by universe.js from the diplomacy files in the same bundle -->
+  <div class="ratx-section-body" id="section-wars" hidden>
+    <header class="ratx-header">
+      <div>
+        <p class="ratx-eyebrow">Wars and alliances</p>
+        <h1>Who is at war, and who is allied</h1>
+        <p class="ratx-sub">From MegaMek's faction diplomacy files, which MekHQ reads when it picks employers and enemies. Set a year to see what is in effect, or scan the timeline.</p>
+      </div>
+    </header>
+    <p class="ratx-status" id="uw-status" role="status">Loading diplomacy data…</p>
+    <div class="ratx-section-body" id="uw-layout" hidden>
+      <div class="ratx-panel ratx-filters">
+        <div class="ratx-field">
+          <label for="uw-year">Year</label>
+          <div class="ratx-year">
+            <input id="uw-year" type="number" inputmode="numeric">
+            <input id="uw-year-range" type="range" aria-label="Year slider">
+          </div>
+        </div>
+        <div class="ratx-field ratx-grow">
+          <label for="uw-search">Find a faction or a war</label>
+          <input id="uw-search" type="search" autocomplete="off" spellcheck="false" placeholder="A name or code, e.g. Davion, CJF or Succession">
+        </div>
+        <fieldset class="ratx-field">
+          <legend>Show</legend>
+          <div class="ratx-checks">
+            <label class="ratx-check"><input type="checkbox" id="uw-kind-wars" checked> Wars</label>
+            <label class="ratx-check"><input type="checkbox" id="uw-kind-alliances" checked> Alliances</label>
+            <label class="ratx-check"><input type="checkbox" id="uw-kind-contained"> Inside another faction</label>
+          </div>
+        </fieldset>
+      </div>
+      <section class="ratx-panel">
+        <div class="ux-panel-title"><h2 id="uw-year-heading">In this year</h2><span class="ratx-hint" id="uw-year-count"></span></div>
+        <ul class="uw-cards" id="uw-year-list"></ul>
+        <div id="uw-more"></div>
+      </section>
+      <section class="ratx-panel ratx-flush uw-detail" id="uw-detail" aria-live="polite" hidden></section>
+      <section class="ratx-panel">
+        <div class="ux-panel-title"><h2>Timeline</h2><span class="ratx-hint" id="uw-count"></span></div>
+        <p class="ratx-help">Each bar is one entry, from its first day to its last. A bar that fades out has no end in the data. The line marks the chosen year. Click a bar for its details.</p>
+        <div class="uw-timeline">
+          <div class="uw-axis" id="uw-axis" aria-hidden="true"></div>
+          <div class="uw-rows" id="uw-rows"></div>
+        </div>
+      </section>
     </div>
   </div>
 

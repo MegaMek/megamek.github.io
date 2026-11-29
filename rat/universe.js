@@ -1,12 +1,12 @@
 /*
- * MegaMek's Universe Explorer: the section bar and the Factions section.
+ * MegaMek's Universe Explorer: the section bar, the Factions section and the Wars and alliances section.
  *
  * Reads rat/data/universe/universe.json.gz, built from MegaMek/mm-data by .github/scripts/build_universe_data.py. The
  * bundle holds every faction, command and diplomacy file with every key as written and every value as text. This
  * file never drops a key: a faction's page ends with an "All fields" table that lists each one, known here or not.
  *
  * The Units section is rat.js. The two share only the page address: this file owns "sec" and "fac", rat.js owns the
- * rest and keeps these two when it rewrites the address. The year is rat.js's "year", so both sections agree on it.
+ * rest and keeps these when it rewrites the address ("war" too, the entry open on the timeline). The year is rat.js's "year", so both sections agree on it.
  */
 (() => {
   'use strict';
@@ -112,7 +112,10 @@
     location.hash = params.toString();
   }
 
-  const currentSection = () => (hashParams().get('sec') === 'factions' ? 'factions' : 'units');
+  const currentSection = () => {
+    const section = hashParams().get('sec');
+    return section === 'factions' || section === 'wars' ? section : 'units';
+  };
   const clampYear = (year) => Math.min(LAST_YEAR, Math.max(FIRST_YEAR, Math.round(year)));
   const currentYear = () => clampYear(Number(hashParams().get('year')) || DEFAULT_YEAR);
 
@@ -171,6 +174,7 @@
       }
     }
     indexDiplomacy();
+    indexDiplomacyEntries();
   }
 
   // ---------------------------------------------------------------- reading a faction for a year
@@ -405,7 +409,9 @@
       blocks.push(`<h3 class="ratx-editor-sub">Neutral</h3><p class="ux-plain">Treated as neutral${exceptions.length ? `, except towards ${exceptions.map((code) => link(code, year)).join(', ')}` : ''}.</p>`);
     }
     if (blocks.length === 0) return '';
-    return `<section class="ratx-panel"><h2>Wars and alliances</h2><p class="ratx-help">From the faction diplomacy files, which MekHQ reads. Rows in effect in ${year} are highlighted.</p>${blocks.join('')}</section>`;
+    return `<section class="ratx-panel"><div class="ux-panel-title"><h2>Wars and alliances</h2>`
+      + `<button type="button" class="ratx-button-quiet" data-wars-for="${esc(key)}">See them on the timeline</button></div>`
+      + `<p class="ratx-help">From the faction diplomacy files, which MekHQ reads. Rows in effect in ${year} are highlighted.</p>${blocks.join('')}</section>`;
   }
 
   /** The camo pictures a "camos" value names: every picture in that folder, or the one picture. */
@@ -518,11 +524,198 @@
     return `<span class="ux-era">${hasBadge ? `<img src="${esc(`${DATA_URL}universe/eras/${era.icon}`)}" alt="" loading="lazy">` : ''}${esc(era.name)}</span>`;
   }
 
+  // ---------------------------------------------------------------- the Wars and alliances section
+  // Each war, alliance and "inside another faction" entry of the diplomacy files, as one row of a timeline and one
+  // card in the list for the chosen year. Rivalries and neutral factions mostly have no dates, so they are listed.
+  const TIMELINE_KINDS = {
+    wars: { label: 'Wars', one: 'War' },
+    alliances: { label: 'Alliances', one: 'Alliance' },
+    contained: { label: 'Inside another faction', one: 'Inside another faction' },
+  };
+  const ENTRY_KEY_NOTES = {
+    name: 'Its name. An entry can have none.',
+    start: 'Its first day. Not set means no start limit.',
+    end: 'Its last day. Not set means it has no end.',
+    parties: 'Each party is a group of factions that are all at war with, or all allied with, each other. A party can carry its own start and end.',
+    factions: 'The faction codes in this group.',
+    host: 'The faction whose space it is.',
+    contained: 'The faction that sits inside the host\'s space without holding worlds there.',
+    fraction: 'The share of the host\'s border given to the contained faction.',
+    opponents: 'If set, the contained faction only fights these factions.',
+  };
+  let diplomacyEntries = []; // { id, kind, name, parties: [{ factions, start, end }], start, end, file, raw }
+
+  /** A date as a point on the year axis: 3052-08-01 is a little past halfway through 3052. */
+  function yearPoint(dateText) {
+    const parts = String(dateText).split('-').map(Number);
+    return parts[0] + ((parts[1] || 1) - 1) / 12 + ((parts[2] || 1) - 1) / 365;
+  }
+
+  /** Whole entries, as the files hold them, each with the span its parties cover. An open side is an empty text. */
+  function indexDiplomacyEntries() {
+    const spanOf = (parties) => {
+      const starts = parties.map((party) => party.start);
+      const ends = parties.map((party) => party.end);
+      return {
+        start: starts.some((start) => !start) ? '' : starts.slice().sort()[0],
+        end: ends.some((end) => !end) ? '' : ends.slice().sort().pop(),
+      };
+    };
+    for (const file of universe.diplomacy) {
+      const fileName = file.file.split('/').pop().replace(/\.ya?ml$/i, '');
+      for (const kind of ['wars', 'alliances']) {
+        asList(file.data[kind]).forEach((entry, position) => {
+          const parties = asList(entry.parties).map((party) => ({
+            factions: asList(party.factions), start: party.start || entry.start || '', end: party.end || entry.end || '',
+          }));
+          if (parties.length === 0) return;
+          diplomacyEntries.push({ id: `${fileName}.${kind}.${position}`, kind, name: entry.name || '', parties, ...spanOf(parties), file: file.file, raw: entry });
+        });
+      }
+      asList(file.data.containedFactions).forEach((entry, position) => {
+        const parties = [{ factions: [entry.host, entry.contained], start: entry.start || '', end: entry.end || '' }];
+        diplomacyEntries.push({ id: `${fileName}.contained.${position}`, kind: 'contained', name: '', parties, ...spanOf(parties), file: file.file, raw: entry });
+      });
+    }
+    diplomacyEntries.sort((first, second) => (first.start || '0').localeCompare(second.start || '0') || first.id.localeCompare(second.id));
+  }
+
+  const nameOfCode = (key, year) => (entryByKey.has(key) ? nameIn(entryByKey.get(key), year) : key);
+
+  /** What to call an entry: its own name, or its factions when it has none. */
+  function entryTitle(entry, year) {
+    if (entry.kind === 'contained') return `${nameOfCode(entry.raw.contained, year)} inside ${nameOfCode(entry.raw.host, year)}`;
+    if (entry.name) return entry.name;
+    const codes = [...new Set(entry.parties.flatMap((party) => party.factions))];
+    return codes.map((code) => nameOfCode(code, year)).join(entry.kind === 'wars' ? ' vs ' : ' and ');
+  }
+
+  const entryInYear = (entry, year) => entry.parties.some((party) => inYear(party.start, party.end, year));
+
+  /** Whether an entry passes the kind boxes and the faction filter. */
+  function entryShown(entry, year) {
+    if (!$(`uw-kind-${entry.kind}`).checked) return false;
+    const query = $('uw-search').value.trim().toLowerCase();
+    if (!query) return true;
+    if (entryTitle(entry, year).toLowerCase().includes(query)) return true;
+    for (const party of entry.parties) {
+      for (const code of party.factions) {
+        if (code.toLowerCase() === query || nameOfCode(code, year).toLowerCase().includes(query)) return true;
+      }
+    }
+    return false;
+  }
+
+  const factionChip = (key, year) => {
+    const entry = entryByKey.get(key);
+    if (!entry) return `<span class="uw-faction"><span class="ux-code">${esc(key)}</span></span>`;
+    // The files can name a faction in years it does not exist, most often in an entry with no dates; say so
+    const gone = existsIn(entry, year) ? '' : ' is-gone';
+    return `<a href="#" class="uw-faction${gone}" data-faction="${esc(key)}"${gone ? ` title="Does not exist in ${year}"` : ''}>${emblem(entry, year, 'is-small')}<span>${esc(nameIn(entry, year))}</span></a>`;
+  };
+
+  /** One party as words: who, and its own dates when they differ from the entry's. */
+  function partyHtml(entry, party, year) {
+    const joiner = entry.kind === 'wars' ? '<span class="uw-versus">vs</span>' : '<span class="uw-versus">and</span>';
+    const ownDates = party.start !== entry.start || party.end !== entry.end;
+    return `<div class="uw-party${inYear(party.start, party.end, year) ? '' : ' is-off'}">${party.factions.map((key) => factionChip(key, year)).join(joiner)}`
+      + `${ownDates && entry.parties.length > 1 ? ` <span class="ratx-hint">${esc(datesText(party.start, party.end))}</span>` : ''}</div>`;
+  }
+
+  function entryCardHtml(entry, year, selectedId) {
+    let who = entry.parties.map((party) => partyHtml(entry, party, year)).join('');
+    if (entry.kind === 'contained') {
+      who = `<div class="uw-party">${factionChip(entry.raw.contained, year)}<span class="uw-versus">inside</span>${factionChip(entry.raw.host, year)}</div>`;
+    }
+    return `<li class="uw-card is-${entry.kind}${entry.id === selectedId ? ' is-current' : ''}"><button type="button" class="uw-card-head" data-war="${esc(entry.id)}">`
+      + `<span class="uw-kind">${esc(TIMELINE_KINDS[entry.kind].one)}</span><strong>${esc(entryTitle(entry, year))}</strong>`
+      + `<span class="ratx-hint">${esc(datesText(entry.start, entry.end))}</span></button>${who}</li>`;
+  }
+
+  function renderWarsYear(year, selectedId) {
+    const active = diplomacyEntries.filter((entry) => entryShown(entry, year) && entryInYear(entry, year));
+    $('uw-year-heading').textContent = `In ${year}`;
+    $('uw-year-count').textContent = `${active.length} in effect`;
+    $('uw-year-list').innerHTML = active.map((entry) => entryCardHtml(entry, year, selectedId)).join('')
+      || '<li class="ratx-muted">Nothing in the data is in effect this year with these filters.</li>';
+    // Rivalries and neutral factions: listed, since most have no dates to put on a timeline
+    const rivals = diplomacy.filter((item) => item.kind === 'rivalries' && inYear(item.start, item.end, year));
+    const rivalHtml = rivals.length
+      ? `<details class="uw-more"><summary>Rivalries in effect <span class="ratx-hint">${rivals.length}</span></summary><ul class="ux-plain">`
+        + rivals.map((item) => `<li>${item.factions.map((key) => link(key, year)).join(' and ')}${item.start || item.end ? ` <span class="ratx-hint">${esc(datesText(item.start, item.end))}</span>` : ''}</li>`).join('')
+        + '</ul></details>'
+      : '';
+    const neutralHtml = neutrals.length
+      ? `<details class="uw-more"><summary>Neutral factions <span class="ratx-hint">${neutrals.length}</span></summary><ul class="ux-plain">`
+        + neutrals.map((item) => {
+          const exceptions = [...new Set(item.exceptions.flat())];
+          return `<li>${link(item.faction, year)} is treated as neutral${exceptions.length ? `, except towards ${exceptions.map((code) => link(code, year)).join(', ')}` : ''}.</li>`;
+        }).join('') + '</ul></details>'
+      : '';
+    $('uw-more').innerHTML = rivalHtml + neutralHtml;
+  }
+
+  function renderWarsTimeline(year, selectedId) {
+    const rows = diplomacyEntries.filter((entry) => entryShown(entry, year));
+    let axisStart = LAST_YEAR;
+    for (const entry of rows) if (entry.start) axisStart = Math.min(axisStart, Number(entry.start.slice(0, 4)));
+    axisStart = Math.floor(Math.min(axisStart, year) / 50) * 50;
+    const axisEnd = LAST_YEAR + 1;
+    const place = (point) => (100 * (Math.min(Math.max(point, axisStart), axisEnd) - axisStart)) / (axisEnd - axisStart);
+    const ticks = [];
+    for (let tick = Math.ceil(axisStart / 100) * 100; tick <= LAST_YEAR; tick += 100) ticks.push(`<span style="left:${place(tick).toFixed(2)}%">${tick}</span>`);
+    $('uw-axis').innerHTML = ticks.join('');
+    $('uw-count').textContent = `${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`;
+    $('uw-rows').style.setProperty('--now', (place(year + 0.5) / 100).toFixed(4));
+    $('uw-rows').innerHTML = rows.map((entry) => {
+      const left = place(entry.start ? yearPoint(entry.start) : axisStart);
+      const right = place(entry.end ? yearPoint(entry.end) : axisEnd);
+      const classes = `uw-row is-${entry.kind}${entry.id === selectedId ? ' is-current' : ''}${entryInYear(entry, year) ? ' is-now' : ''}`;
+      const title = `${entryTitle(entry, year)}: ${datesText(entry.start, entry.end)}`;
+      return `<button type="button" class="${classes}" data-war="${esc(entry.id)}" title="${esc(title)}"><span class="uw-label">${esc(entryTitle(entry, year))}</span>`
+        + `<span class="uw-track"><span class="uw-bar${entry.end ? '' : ' is-open'}" style="left:${left.toFixed(2)}%;width:${Math.max(right - left, 0.4).toFixed(2)}%"></span></span></button>`;
+    }).join('') || '<p class="ratx-muted">No entry matches these filters.</p>';
+  }
+
+  function renderWarDetail(year, selectedId) {
+    const entry = diplomacyEntries.find((candidate) => candidate.id === selectedId);
+    $('uw-detail').hidden = !entry;
+    if (!entry) return;
+    const rows = Object.entries(entry.raw).map(([key, value]) => `<tr><th scope="row"><code>${esc(key)}</code></th><td class="ux-value">${valueHtml(value)}</td>`
+      + `<td class="ux-note">${ENTRY_KEY_NOTES[key] ? esc(ENTRY_KEY_NOTES[key]) : '<span class="ratx-muted">No note for this key yet. Its value is shown as the file has it.</span>'}</td></tr>`).join('');
+    const fileLink = MM_DATA_FILE + entry.file.split('/').map(encodeURIComponent).join('/');
+    let who = entry.parties.map((party) => partyHtml(entry, party, year)).join('');
+    if (entry.kind === 'contained') {
+      who = `<div class="uw-party">${factionChip(entry.raw.contained, year)}<span class="uw-versus">inside</span>${factionChip(entry.raw.host, year)}</div>`;
+    }
+    $('uw-detail').innerHTML = `<div class="ratx-panel-head"><div><p class="ratx-eyebrow">${esc(TIMELINE_KINDS[entry.kind].one)} · ${esc(datesText(entry.start, entry.end))}</p>`
+      + `<h2>${esc(entryTitle(entry, year))}</h2></div><div class="uw-detail-actions">`
+      + `${entry.start ? `<button type="button" class="ratx-button-quiet" data-war-year="${Number(entry.start.slice(0, 4))}">Go to ${Number(entry.start.slice(0, 4))}</button>` : ''}`
+      + `<a class="ratx-button-quiet" href="${esc(fileLink)}" target="_blank" rel="noopener">Open ${esc(entry.file.split('/').pop())} on GitHub</a>`
+      + '<button type="button" class="ratx-button-quiet" data-war-close>Close</button></div></div>'
+      + `<div class="uw-detail-who">${who}</div>`
+      + '<p class="ratx-help ux-fields-help">Every key of this entry, as the file has it.</p>'
+      + '<div class="ratx-scroll"><table class="ratx-table ux-fields"><thead><tr><th scope="col">Key</th><th scope="col">Value</th><th scope="col">What it means</th></tr></thead>'
+      + `<tbody>${rows}</tbody></table></div>`;
+  }
+
+  function renderWars() {
+    if (!universe || currentSection() !== 'wars') return;
+    const year = currentYear();
+    const selectedId = hashParams().get('war');
+    $('uw-year').value = year;
+    $('uw-year-range').value = year;
+    renderWarsYear(year, selectedId);
+    renderWarDetail(year, selectedId);
+    renderWarsTimeline(year, selectedId);
+  }
+
   // ---------------------------------------------------------------- sections and wiring
   function showSection() {
     const section = currentSection();
     $('section-units').hidden = section !== 'units';
     $('section-factions').hidden = section !== 'factions';
+    $('section-wars').hidden = section !== 'wars';
     for (const button of document.querySelectorAll('.ratx-section[data-section]')) {
       const isCurrent = button.dataset.section === section;
       button.classList.toggle('is-current', isCurrent);
@@ -555,6 +748,7 @@
     for (const button of document.querySelectorAll('.ratx-section[data-section]')) {
       button.addEventListener('click', () => {
         if (button.dataset.section === 'factions') setHash({ sec: 'factions', fac: hashParams().get('fac') || hashParams().get('f') });
+        else if (button.dataset.section === 'wars') setHash({ sec: 'wars' });
         else setHash({ sec: null });
       });
     }
@@ -570,6 +764,8 @@
     $('section-factions').addEventListener('click', (event) => {
       const rollButton = event.target.closest('[data-roll-table]');
       if (rollButton) { setHash({ sec: null, view: 'table', f: rollButton.dataset.rollTable }); window.scrollTo({ top: 0 }); return; }
+      const warsFor = event.target.closest('[data-wars-for]');
+      if (warsFor) { $('uw-search').value = warsFor.dataset.warsFor; setHash({ sec: 'wars', war: null }); window.scrollTo({ top: 0 }); return; }
       const camoAll = event.target.closest('[data-camo-all]');
       if (camoAll) { fillCamoStrip(camoAll.closest('.ux-camo'), true); return; }
       const target = event.target.closest('[data-faction]');
@@ -582,7 +778,25 @@
       const details = event.target;
       if (details.classList && details.classList.contains('ux-camo') && details.open && !details.dataset.filled) fillCamoStrip(details, false);
     }, true);
-    window.addEventListener('hashchange', () => { showSection(); renderFactions(); });
+    // Wars and alliances
+    $('uw-year').min = $('uw-year-range').min = FIRST_YEAR;
+    $('uw-year').max = $('uw-year-range').max = LAST_YEAR;
+    $('uw-year').addEventListener('change', (event) => setYear(event.target.value));
+    $('uw-year-range').addEventListener('change', (event) => setYear(event.target.value));
+    $('uw-search').addEventListener('input', renderWars);
+    for (const kind of Object.keys(TIMELINE_KINDS)) $(`uw-kind-${kind}`).addEventListener('change', renderWars);
+    $('section-wars').addEventListener('click', (event) => {
+      if (event.target.closest('[data-war-close]')) { setHash({ war: null }); return; }
+      const yearButton = event.target.closest('[data-war-year]');
+      if (yearButton) { setHash({ year: clampYear(Number(yearButton.dataset.warYear)) }); return; }
+      const factionLink = event.target.closest('[data-faction]');
+      if (factionLink) { event.preventDefault(); setHash({ sec: 'factions', fac: factionLink.dataset.faction }); window.scrollTo({ top: 0 }); return; }
+      const warButton = event.target.closest('[data-war]');
+      if (!warButton) return;
+      setHash({ war: warButton.dataset.war });
+      $('uw-detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    window.addEventListener('hashchange', () => { showSection(); renderFactions(); renderWars(); });
     // The unit data can arrive after a faction's page is drawn; redraw so its Roll table button appears
     window.addEventListener('ratx-units-ready', renderFactions);
   }
@@ -594,6 +808,7 @@
       universe = await loadJson('universe/universe.json.gz');
     } catch (error) {
       $('ux-status').textContent = `Could not load the faction data: ${error.message}`;
+      $('uw-status').textContent = `Could not load the diplomacy data: ${error.message}`;
       $('ratx-universe-build').innerHTML = `<div><dt>Universe data</dt><dd>not loaded (${esc(error.message)})</dd></div>`;
       return;
     }
@@ -601,7 +816,10 @@
     fillFacts();
     $('ux-status').hidden = true;
     $('ux-layout').hidden = false;
+    $('uw-status').hidden = true;
+    $('uw-layout').hidden = false;
     renderFactions();
+    renderWars();
   }
 
   start();

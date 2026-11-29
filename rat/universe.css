@@ -98,3 +98,50 @@
 .ux-value-map dd { margin: 0; }
 .ux-pair { display: inline-block; margin-right: 10px; white-space: nowrap; }
 .ux-pair-name { color: var(--text-color-tertiary); font-size: 0.85em; }
+
+/* ---------- Wars and alliances ---------- */
+.ux-panel-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
+.uw-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 10px; }
+.uw-cards li::before { content: none; margin: 0; padding: 0; }
+.uw-card { padding: 8px 10px 10px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border-color); border-left: 3px solid var(--uw-color); display: flex; flex-direction: column; gap: 6px; }
+.uw-card.is-current { outline: 1px solid var(--bt-yellow); }
+/* A long entry, such as the Clan alliances, scrolls inside its card instead of pushing the rest down */
+.uw-card { max-height: 280px; overflow-y: auto; }
+#section-wars .ratx-checks .ratx-check { text-transform: none; }
+.uw-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 0; border: 0; background: none; color: var(--text-color); font: inherit; text-align: left; cursor: pointer; }
+.uw-card-head:hover strong { color: var(--bt-yellow); }
+.uw-kind { font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--uw-color); }
+.is-wars { --uw-color: rgb(220, 80, 80); }
+.is-alliances { --uw-color: rgb(100, 180, 255); }
+.is-contained { --uw-color: #7dcc80; }
+.uw-party { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; }
+.uw-party.is-off { opacity: 0.45; }
+.uw-versus { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-color-tertiary); }
+.ratx a.uw-faction, .uw-faction { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.ratx a.uw-faction:hover span { color: var(--bt-yellow); }
+.uw-faction.is-gone { opacity: 0.45; }
+.uw-more { margin-top: 10px; font-size: 14px; }
+.uw-more > summary { cursor: pointer; color: var(--text-color-secondary); }
+.uw-more .ux-plain { margin-top: 6px; }
+.uw-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.uw-detail-who { padding: 12px 20px 0; display: flex; flex-direction: column; gap: 6px; }
+
+/* The timeline: a name, then a track with one bar. --label is the name column; --now is the chosen year, from 0 to 1 across the track */
+.uw-timeline { --label: 250px; position: relative; }
+@media (max-width: 700px) { .uw-timeline { --label: 130px; } }
+.uw-axis { position: relative; height: 20px; margin-left: var(--label); font-size: 11px; color: var(--text-color-tertiary); }
+.uw-axis span { position: absolute; top: 0; transform: translateX(-50%); }
+.uw-rows { position: relative; display: flex; flex-direction: column; gap: 1px; }
+.uw-rows::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bt-yellow); pointer-events: none;
+  left: calc(var(--label) + (100% - var(--label)) * var(--now, 0));
+}
+.uw-row { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); align-items: center; padding: 0; border: 0; background: none; color: var(--text-color-secondary); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.uw-row:hover, .uw-row.is-current { background: var(--background-highlight); color: var(--text-color); }
+.uw-row.is-now { color: var(--text-color); }
+.uw-label { padding: 2px 8px 2px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uw-track { position: relative; height: 14px; background: rgba(255, 255, 255, 0.04); }
+.uw-bar { position: absolute; top: 2px; bottom: 2px; background: var(--uw-color); opacity: 0.75; }
+.uw-row.is-now .uw-bar, .uw-row.is-current .uw-bar { opacity: 1; }
+.uw-bar.is-open { background: linear-gradient(90deg, var(--uw-color) 55%, transparent); }
+

@@ -273,9 +273,9 @@
     if (state.view === 'history') { params.set('unit', state.historySubjects.join('~')); params.set('hf', state.historyFactions.join(',')); if (!state.historySameScale) params.set('hs', '0'); if (state.historyCombine) params.set('hc', '1'); if (state.historyStyle !== 'lines') params.set('hst', state.historyStyle); if (state.historyMeasure !== 'roll') params.set('hm', state.historyMeasure); }
     if (state.view === 'compare') params.set('cf', $('c-factions').value);
     if (state.editing !== null && work.models[state.editing]) params.set('edit', work.models[state.editing].key);
-    // sec and fac belong to the Factions section (universe.js); keep them when this page rewrites the address
+    // sec, fac and war belong to the Factions and Wars sections (universe.js); keep them when this page rewrites the address
     const current = new URLSearchParams(location.hash.slice(1));
-    for (const kept of ['sec', 'fac']) if (current.has(kept)) params.set(kept, current.get(kept));
+    for (const kept of ['sec', 'fac', 'war']) if (current.has(kept)) params.set(kept, current.get(kept));
     history.replaceState(null, '', `#${params}`);
   }
 
