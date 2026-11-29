@@ -447,7 +447,7 @@
     $('f-strictness').value = String(state.strictness);
 
     const summary = [];
-    if (state.weights.length) summary.push(state.weights.map((w) => WEIGHT_CLASS[w]).join(', '));
+    if (state.weights.length) summary.push(state.weights.map((weightClass) => WEIGHT_CLASS[weightClass]).join(', '));
     const defaults = opts.motives.filter((m) => m.ticked).map((m) => m.mode).join(',');
     if (opts.motives.length && motives.join(',') !== defaults) summary.push(`motive: ${motives.length} of ${opts.motives.length}`);
     if (state.network) summary.push((opts.networks.find((n) => n.mask === state.network) || {}).label);
@@ -620,7 +620,7 @@
         }
         closeRun();
       }
-      const sorted = [...lines.values()].sort((a, b) => a.start - b.start);
+      const sorted = [...lines.values()].sort((first, second) => first.start - second.start);
       units.push({ modelIndex, model: work.models[modelIndex], entries: sorted.map((line) => `${line.range} ${line.codes.join(',')}`), byFaction });
     }
     return { units, eraFilesOnly };
@@ -824,7 +824,7 @@
     $('t-head').innerHTML = `<tr>${headCells.map((cell) => `<th scope="col">${tipLabel(cell, columnTip(cell, multi))}</th>`).join('')}</tr>`;
     const filterBits = [];
     if (state.roles.length) filterBits.push(state.roles.map(roleLabel).join(' + '));
-    if (state.weights.length) filterBits.push(state.weights.map((w) => WEIGHT_CLASS[w]).join(', '));
+    if (state.weights.length) filterBits.push(state.weights.map((weightClass) => WEIGHT_CLASS[weightClass]).join(', '));
     $('t-heading').textContent = `Roll chances · ${ratingLabel}${filterBits.length ? ` · ${filterBits.join(' · ')}` : ''}`;
 
     const bar = (value, isBlend) => `<div class="ratx-bar"><div class="ratx-bar-track"><div class="ratx-bar-fill${isBlend ? ' is-blend' : ''}" style="width:${(100 * value / maxValue).toFixed(1)}%"></div></div><span class="ratx-num">${value > 0 ? `${pct(value)}%` : '—'}</span></div>`;
@@ -1320,7 +1320,7 @@
       const listed = activeBetween(faction, from, to) && (state.showCommands || !isCommand(faction));
       if (ticked || listed) groups.get(historyGroup(faction)).push(faction);
     }
-    for (const list of groups.values()) list.sort((a, b) => factionName(a, to).localeCompare(factionName(b, to)));
+    for (const list of groups.values()) list.sort((first, second) => factionName(first, to).localeCompare(factionName(second, to)));
     return groups;
   }
 
@@ -1512,12 +1512,12 @@
     const unitType = subjects[0].unitType === 18 ? 9 : subjects[0].unitType;
     const sameType = subjects.filter((subject) => (subject.unitType === 18 ? 9 : subject.unitType) === unitType);
     if (sameType.length < subjects.length) {
-      notes.push(`Left out ${subjects.filter((s) => !sameType.includes(s)).map((s) => `"${s.label}"`).join(', ')}: every pick must be the same unit type as the first (${inputs.unitTypes[unitType]}).`);
+      notes.push(`Left out ${subjects.filter((subject) => !sameType.includes(subject)).map((subject) => `"${subject.label}"`).join(', ')}: every pick must be the same unit type as the first (${inputs.unitTypes[unitType]}).`);
     }
     // The weight classes ticked under RAT Generator options shrink the table, so a unit outside them never rolls
     const filteredOut = state.weights.length ? sameType.filter((subject) => subject.models.every((index) => !state.weights.includes(work.models[index].weightClass))) : [];
     if (filteredOut.length) {
-      notes.push(`${filteredOut.map((s) => s.label).join(', ')} never rolls here: RAT Generator options limit the table to ${state.weights.map((w) => WEIGHT_CLASS[w]).join(', ')}.`);
+      notes.push(`${filteredOut.map((subject) => subject.label).join(', ')} never rolls here: RAT Generator options limit the table to ${state.weights.map((weightClass) => WEIGHT_CLASS[weightClass]).join(', ')}.`);
     }
     setNote(notes.join(' '));
     const { from, to } = historyYears();
@@ -1529,7 +1529,7 @@
       const faction = factionByKey.get(key);
       return { faction, rating: equivalentRating(faction, state.ratings[0], selected ? selected.ratingSystem : []) };
     });
-    $('ratx-title').textContent = `${sameType.map((s) => s.label).join(', ')} across years`;
+    $('ratx-title').textContent = `${sameType.map((subject) => subject.label).join(', ')} across years`;
 
     if (sameType.length === 1 && !sameType[0].chassis) {
       renderLinePerFaction(sameType[0], factions, years, unitType, typeName);
@@ -1589,7 +1589,7 @@
         entry.raw = factionPoints(work, entry.faction.key, entry.rating, years, unitType, models);
         models.forEach((modelIndex, i) => { for (const value of entry.raw[i]) if (value) totals.set(modelIndex, totals.get(modelIndex) + value); });
       }
-      variantOrder = models.filter((modelIndex) => totals.get(modelIndex) > 0).sort((a, b) => totals.get(b) - totals.get(a));
+      variantOrder = models.filter((modelIndex) => totals.get(modelIndex) > 0).sort((first, second) => totals.get(second) - totals.get(first));
       lineNames = variantOrder.map((modelIndex) => work.models[modelIndex].model || work.models[modelIndex].key);
     }
     const allCharts = [];
@@ -1612,7 +1612,7 @@
     // Combined: every ticked faction counts, a never-rolling one as zero, so the average is over what was ticked
     const drawn = combine ? [{ series: averageSeries(allCharts) }] : charts;
     const shown = trimToRolledYears(years, drawn);
-    const subjectText = byVariant ? `${subjects[0].label}, each variant` : subjects.map((s) => s.label).join(' vs ');
+    const subjectText = byVariant ? `${subjects[0].label}, each variant` : subjects.map((subject) => subject.label).join(' vs ');
     const trimNote = shown.length < years.length ? ` · ${shown[0]}-${shown[shown.length - 1]}, the years it rolls` : '';
     const tableText = combine ? `average of ${factions.length} factions' ${typeName} tables` : `each faction's ${typeName} table`;
     // Stacking only makes sense for the variants of one chassis: they add up to the chassis total
@@ -1807,13 +1807,13 @@
     if (isStacked) {
       // One closed shape per run of years that exist: along the band's top left to right, back along its bottom
       const area = (lower, upper) => {
-        let d = '';
+        let pathData = '';
         let start = -1;
         const close = (end) => {
           if (start < 0) return;
-          for (let i = start; i <= end; i++) d += `${i === start ? 'M' : 'L'}${x(years[i]).toFixed(1)} ${y(upper[i]).toFixed(1)} `;
-          for (let i = end; i >= start; i--) d += `L${x(years[i]).toFixed(1)} ${y(lower[i]).toFixed(1)} `;
-          d += 'Z ';
+          for (let i = start; i <= end; i++) pathData += `${i === start ? 'M' : 'L'}${x(years[i]).toFixed(1)} ${y(upper[i]).toFixed(1)} `;
+          for (let i = end; i >= start; i--) pathData += `L${x(years[i]).toFixed(1)} ${y(lower[i]).toFixed(1)} `;
+          pathData += 'Z ';
           start = -1;
         };
         upper.forEach((value, index) => {
@@ -1821,7 +1821,7 @@
           else if (start < 0) start = index;
         });
         close(upper.length - 1);
-        return d;
+        return pathData;
       };
       const layers = stackedLayers(series, style === 'share');
       layers.forEach((layer, index) => {
