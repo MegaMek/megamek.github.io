@@ -40,7 +40,7 @@ scripts:
       <button type="button" class="ratx-button-quiet" id="ratx-export-show" aria-expanded="false" aria-controls="ratx-export">Export to unit files</button>
       <button type="button" class="ratx-button" id="ratx-edits-reset">Reset all</button>
     </div>
-    <label class="ratx-check ratx-preview-check" title="A unit-file line on a canon unit also sets its chassis code for the factions it names. Tick this to make every number on the page show that, as MegaMek will load it.">
+    <label class="ratx-check ratx-preview-check">
       <input type="checkbox" id="ratx-game-preview"> Preview as the game loads the exported unit files <span class="ratx-hint" id="ratx-preview-count"></span>
     </label>
     <ul class="ratx-edits-list" id="ratx-edits-list" hidden></ul>
@@ -87,7 +87,7 @@ scripts:
     <div class="ratx-field ratx-grow ratx-combo" data-views="table">
       <div class="ratx-label-row">
         <label for="f-faction">Faction</label>
-        <label class="ratx-check ratx-check-small" title="List commands and other sub-factions (codes with a dot, such as FWL.MM) in the faction list. Typing a command's exact code finds it either way.">
+        <label class="ratx-check ratx-check-small">
           <input type="checkbox" id="f-show-commands"> Show commands
         </label>
         <button type="button" class="ratx-link-button" id="cf-open" aria-expanded="false" aria-controls="cf-panel">+ Custom faction</button>
@@ -128,7 +128,7 @@ scripts:
           <legend>C3 network</legend>
           <div id="f-network" class="ratx-checks"></div>
         </fieldset>
-        <fieldset class="ratx-group ratx-roles-box">
+        <fieldset class="ratx-group ratx-roles-box" id="f-roles-box">
           <legend>Mission roles</legend>
           <div class="ratx-field ratx-inline">
             <label for="f-strictness">Role strictness</label>
@@ -266,8 +266,9 @@ scripts:
   <section id="view-history" class="ratx-view" aria-label="Unit across years" hidden>
     <div class="ratx-panel ratx-hpicker">
       <div class="ratx-hpicker-head">
-        <span class="ratx-label">Factions <span class="ratx-hint" id="h-picked-count"></span></span>
+        <span class="ratx-label" id="h-factions-label">Factions <span class="ratx-hint" id="h-picked-count"></span></span>
         <input id="h-faction-filter" type="search" autocomplete="off" spellcheck="false" placeholder="Filter by name or code" aria-label="Filter the faction list">
+        <button type="button" class="ratx-button-quiet" id="h-all" title="Tick every faction that exists between From and To, in every group">All factions</button>
         <button type="button" class="ratx-button-quiet" id="h-clear">Clear all</button>
         <button type="button" class="ratx-link-button" data-cf-open aria-controls="cf-panel">+ Custom faction</button>
       </div>
@@ -277,7 +278,7 @@ scripts:
     <div class="ratx-panel">
       <div class="ratx-hchart-head">
         <h2 id="h-heading">Chance per roll by year</h2>
-        <label class="ratx-inline ratx-check-small ratx-hstyle" id="h-style-box" hidden title="Lines: each variant on its own. Stacked: the variants piled up, so the top edge is the whole chassis. Stacked share: the pile stretched to 100%, so each band is that variant's share of the chassis.">
+        <label class="ratx-inline ratx-check-small ratx-hstyle" id="h-style-box" hidden>
           Chart
           <select id="h-style">
             <option value="lines">Lines</option>
@@ -285,7 +286,7 @@ scripts:
             <option value="share">Stacked share (%)</option>
           </select>
         </label>
-        <label class="ratx-inline ratx-check-small ratx-hstyle" id="h-measure-box" hidden title="Per roll: the chance one roll gives it. Per lance or company: the chance of at least one in 4 or 12 rolls, which is how often a player actually meets it.">
+        <label class="ratx-inline ratx-check-small ratx-hstyle" id="h-measure-box" hidden>
           Show
           <select id="h-measure">
             <option value="roll">Chance per roll</option>
@@ -294,10 +295,10 @@ scripts:
           </select>
         </label>
         <span class="ratx-hint" id="h-style-hint" hidden>Pick a chassis, or two or more units, for stacked and per-faction charts.</span>
-        <label class="ratx-check ratx-check-small" id="h-combine-box" hidden title="One chart instead of one per faction. Each line is the average chance across the ticked factions; a faction that never rolls it counts as zero.">
+        <label class="ratx-check ratx-check-small" id="h-combine-box" hidden>
           <input type="checkbox" id="h-combine"> Combine into one chart
         </label>
-        <label class="ratx-check ratx-check-small" id="h-same-scale-box" hidden title="Off: each chart fits its own lines, so small ones stay readable. On: every chart shares one scale, so heights compare across factions.">
+        <label class="ratx-check ratx-check-small" id="h-same-scale-box" hidden>
           <input type="checkbox" id="h-same-scale"> Same scale on every chart
         </label>
       </div>

@@ -19,6 +19,8 @@
   const GENERAL_FACTIONS = new Set(['IS', 'CLAN', 'Periphery']);
   const FACTION_GROUPS = ['Inner Sphere', 'Clans', 'Periphery', 'Minor and other'];
   const CHASSIS_SUFFIX = ' (all variants)';
+  // The factions ticked when the page opens: a starting example, not a choice the person made
+  const STARTER_FACTIONS = ['FS', 'LA', 'DC', 'CC', 'FWL'];
   const MAX_SUBJECTS = 5;
   // What a line measures: the chance per roll, or of at least one in a lance or a company of rolls
   const MEASURES = {
@@ -98,7 +100,7 @@
   const state = {
     view: 'table', year: 3151, faction: 'IS', unitType: 0, ratings: ['C'], query: '', showAll: false,
     weights: [], motives: null, network: 0, roles: [], strictness: 2, editing: null, extraRows: { model: [], chassis: [] },
-    showCommands: false, historyFactions: ['FS', 'LA', 'DC', 'CC', 'FWL'], historySubjects: ['Atlas AS7-D'],
+    showCommands: false, historyFactions: STARTER_FACTIONS.slice(), historySubjects: ['Atlas AS7-D'],
     historySameScale: true, historyCombine: false, historyStyle: 'lines', historyMeasure: 'roll', gamePreview: false, historyOpenGroups: new Set(),
   };
 
@@ -1293,6 +1295,89 @@
   document.addEventListener('focusout', (event) => { if (event.target.matches('.ratx-tip-target')) hideHelpTip(event.target); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hideHelpTip(document.activeElement); });
   window.addEventListener('scroll', () => hideHelpTip(null), { passive: true });
+  // A "?" inside a label would otherwise tick its checkbox or open its details when clicked
+  document.addEventListener('click', (event) => { if (event.target.closest('.ratx-tip-only')) event.preventDefault(); });
+
+  // ---- A "?" tip on every field, keyed by the field's id. One place for the words, so they stay consistent.
+  const FIELD_TIPS = {
+    // Shared filters
+    'f-year': 'The year the table is for. Between two era files MegaMek blends them, so the odds shift a little every year.',
+    'f-faction': 'Whose table to roll on. Type a name or code. A faction with no code of its own for a unit falls back to its parent faction, then to a general table.',
+    'f-show-commands': 'Also list commands and other sub-factions, such as FWL.MM. Typing a command\'s exact code finds it either way.',
+    'f-type': 'Which kind of unit the table holds: Meks, vehicles, aerospace fighters and so on. Each type is its own table.',
+    'f-ratings': 'The force\'s equipment rating. Higher ratings get more advanced designs. Factions use different scales: C in the Inner Sphere matches Second Line for a Clan.',
+    'f-query': 'Show only units whose chassis or model contains this text. It hides rows; it does not change any odds.',
+    'f-ratgen': 'The same filters the RAT Generator has in MegaMek and MekHQ. They change which units the table holds, so they change every chance on the page.',
+    'f-weights-box': 'Keep only these weight classes. None ticked means every class. With two or more, MegaMek rebalances to the faction\'s usual weight mix.',
+    'f-motives-box': 'Keep only these kinds of movement, such as tracked, wheeled or hover. Shown for vehicle tables.',
+    'f-network-box': 'Keep only units with this C3 or Nova CEWS network.',
+    'f-roles-box': 'Favour units with these mission roles, as the Force Generator does when it builds a lance for a job.',
+    'f-strictness': 'How hard the ticked roles push. Higher makes units with the roles more likely and units without them less likely.',
+    // Roll table
+    't-show-all': 'List every unit on the table instead of the first 60.',
+    'e-chassis-add': 'Add a row for a faction with no chassis code yet, so you can give it one.',
+    'e-model-add': 'Add a row for a faction with no model code yet, so you can give it one.',
+    'ratx-game-preview': 'A unit-file line on a canon unit also sets its chassis code for the factions it names. Tick this so every number on the page shows that, as MegaMek will load it.',
+    // Unit across years
+    'h-unit': 'What to chart. Pick a model, such as Atlas AS7-D, or a whole chassis: the line ending in "(all variants)". Add up to five to compare them.',
+    'h-from': 'The first year on the chart.',
+    'h-to': 'The last year on the chart.',
+    'h-factions-label': 'Which factions to chart. Click a group to open it; tick its box to tick the whole group. Only factions that exist between From and To are listed.',
+    'h-measure': 'Per roll: the chance one roll gives this unit. Per lance or company: the chance of at least one in 4 or 12 rolls, which is closer to how often a player meets it.',
+    'h-style': 'Lines: each variant on its own. Stacked: the variants piled up, so the top edge is the whole chassis. Stacked share: stretched to 100%, so each band is that variant\'s share.',
+    'h-combine': 'One chart instead of one per faction. Each line is the average across the ticked factions; one that never rolls it counts as zero.',
+    'h-same-scale': 'On: every chart shares one scale, so heights compare across factions. Off: each chart fits its own lines, so small ones stay readable.',
+    // Compare factions
+    'c-factions': 'The factions to compare side by side, as codes separated by commas, up to 8.',
+    'c-group': 'Chassis adds up all of a design\'s models into one row. Model gives each model its own row.',
+    'c-rating': 'Which rating each faction uses. Scales differ, so this picks the same place on each: its lowest, middle or highest.',
+    // Custom factions
+    'cf-key': 'The faction\'s code: the key line in its .yml. Unit-file lines name the faction by it, so it must match exactly. Letters, digits, dots, dashes and underscores only.',
+    'cf-name': 'The name MegaMek and MekHQ show for it.',
+    'cf-parents': 'The faction(s) it borrows from when it has no code of its own for a unit. It also borrows their weight mix and tech shares. Separate several with commas.',
+    'cf-group': 'Which part of the map it belongs to. MegaMek uses this to group factions and to treat Clans as Clans.',
+    'cf-start': 'The first year it exists. Blank means always.',
+    'cf-end': 'The last year it exists. Blank means it never ends.',
+    'cf-ratings': 'Its own rating scale, lowest first, such as F, D, C, B, A. Blank uses the parent\'s scale. One value pins it at that level of the parent\'s scale.',
+    'cf-minor': 'Marks it as a minor power, like the other small states.',
+    'cf-playable': 'Lets a MekHQ campaign be started as this faction.',
+  };
+
+  /** Where a field's "?" goes: its label, a group's legend, a details' summary, or the label wrapped round it. */
+  function tipHost(element) {
+    if (element.tagName === 'FIELDSET') return element.querySelector('legend');
+    if (element.tagName === 'DETAILS') return element.querySelector('summary');
+    if (element.classList.contains('ratx-label')) return element;
+    const labelFor = element.id ? document.querySelector(`label[for="${element.id}"]`) : null;
+    if (labelFor) return labelFor;
+    const wrappingLabel = element.closest('label');
+    if (wrappingLabel) return wrappingLabel;
+    const fieldset = element.closest('fieldset');
+    return fieldset ? fieldset.querySelector('legend') : null;
+  }
+
+  /** Puts a "?" after the words of each field's label, once. Labels that lead with words get it right after them. */
+  function attachFieldTips() {
+    for (const [id, tip] of Object.entries(FIELD_TIPS)) {
+      const element = $(id);
+      const host = element ? tipHost(element) : null;
+      if (!host || host.querySelector('.ratx-tip-only')) continue;
+      const mark = document.createElement('span');
+      mark.className = 'ratx-tip-target ratx-tip-only';
+      mark.tabIndex = 0;
+      mark.dataset.tip = tip;
+      mark.setAttribute('role', 'button');
+      mark.setAttribute('aria-label', `Help: ${tip}`);
+      mark.innerHTML = '<span class="ratx-tip-mark" aria-hidden="true">?</span>';
+      let firstWords = null;
+      for (const node of host.childNodes) {
+        if (node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) continue;
+        firstWords = node.nodeType === Node.TEXT_NODE ? node : null;
+        break;
+      }
+      if (firstWords) host.insertBefore(mark, firstWords.nextSibling); else host.appendChild(mark);
+    }
+  }
 
   // ---- Code tooltip for the editor grids: the whole code, and what it gives at each equipment rating
   const codeTip = document.createElement('div');
@@ -1672,6 +1757,7 @@
         + `<label class="ratx-check"><input type="checkbox" data-group="${esc(group)}"${allTicked ? ' checked' : ''}${someTicked ? ' data-partial="1"' : ''}`
         + `${covered.length ? '' : ' disabled'}> All ${esc(group === 'Minor and other' ? 'minor and other' : group)}</label>`
         + ` <span class="ratx-hint">${tickedCount} of ${covered.length}</span>`
+        + (covered.length ? ` <button type="button" class="ratx-link-button" data-group-only="${esc(group)}" title="Untick everything else and tick just this group">only</button>` : '')
         + (tickedText ? ` <span class="ratx-hgroup-picked">${esc(tickedText)}</span>` : '')
         + '</summary><div class="ratx-checks">'
         + shown.map(({ faction, label }) => `<label class="ratx-check"><input type="checkbox" data-faction="${esc(faction.key)}"${picked.has(faction.key) ? ' checked' : ''}> ${esc(label)}</label>`).join('')
@@ -1681,6 +1767,17 @@
     for (const box of $('h-faction-groups').querySelectorAll('[data-partial]')) box.indeterminate = true;
     const count = state.historyFactions.length;
     $('h-picked-count').textContent = `· ${count} ticked`;
+  }
+
+  /** The faction codes a tick-all covers: one group's, or every group's when group is {@code null}. */
+  function coveredFactionKeys(group) {
+    const { from, to } = historyYears();
+    const keys = [];
+    for (const [name, members] of historyGroupMembers(from, to)) {
+      if (group !== null && name !== group) continue;
+      for (const faction of tickAllMembers(members, from, to)) keys.push(faction.key);
+    }
+    return keys;
   }
 
   /** Ticks or unticks every faction a group's box covers; newly ticked ones go on the end so existing colours stay put. */
@@ -1888,7 +1985,7 @@
     $('h-combine-box').hidden = factions.length < 2;
     $('h-style-hint').hidden = false;
     if (combine) {
-      series = averageSeries(everyFaction).map((line) => ({ ...line, name: `Average of ${factions.map(({ faction }) => faction.key).join(', ')}` }));
+      series = averageSeries(everyFaction).map((line) => ({ ...line, name: averageCaption(factions) }));
     }
     // Keep the old picture of a flat line when nothing rolls it at all, so the note above explains an empty chart
     if (series.length === 0 && !$('ratx-note').textContent) {
@@ -1971,9 +2068,8 @@
     const peakLabel = style === 'lines' ? 'peak' : 'chassis peak';
     if (combine) {
       $('h-chart').className = 'ratx-chart';
-      const ratings = factions.map(({ faction, rating }) => `${faction.key} ${rating}`).join(', ');
-      $('h-chart').innerHTML = `<p class="ratx-chart-caption">Average of ${esc(factions.map(({ faction }) => faction.key).join(', '))}`
-        + ` <span class="ratx-hint">ratings: ${esc(ratings)}</span></p>${chartSvg(shown, drawn[0].series, chartPeak(drawn[0].series, style), BIG_CHART, style)}`;
+      $('h-chart').innerHTML = `<p class="ratx-chart-caption">${esc(averageCaption(factions))}`
+        + ` <span class="ratx-hint">ratings: ${esc(ratingSummary(factions))}</span></p>${chartSvg(shown, drawn[0].series, chartPeak(drawn[0].series, style), BIG_CHART, style)}`;
     } else if (charts.length === 0) {
       $('h-chart').className = 'ratx-chart';
       $('h-chart').innerHTML = '<p class="ratx-muted">None of the ticked factions rolls this in these years.</p>';
@@ -1984,17 +2080,41 @@
       let sharedMax = 0;
       for (const chart of charts) sharedMax = Math.max(sharedMax, chartPeak(chart.series, style));
       $('h-chart').className = 'ratx-chart ratx-chart-grid';
+      // Every ticked faction gets a panel: the ones that never roll it get a short card after the charts, so a long
+      // list such as All Clans shows each faction rather than hiding most of them in one sentence
+      const neverCards = missing.map((entry) => `<figure class="ratx-small-chart ratx-small-empty"><figcaption>${esc(chartCaption(entry, shown))}</figcaption>`
+        + `<p>Never rolls ${esc(byVariant ? subjects[0].label : 'any of these')} in these years at this rating.</p></figure>`);
       $('h-chart').innerHTML = charts.map((chart) => `<figure class="ratx-small-chart"><figcaption>${esc(chartCaption(chart, shown))}`
         + ` <span class="ratx-hint">${peakLabel} ${pct(captionPeak(chart.series))}%</span></figcaption>`
-        + `${chartSvg(shown, chart.series, state.historySameScale ? sharedMax : chartPeak(chart.series, style), SMALL_CHART, style, chartCaption(chart, shown))}</figure>`).join('');
+        + `${chartSvg(shown, chart.series, state.historySameScale ? sharedMax : chartPeak(chart.series, style), SMALL_CHART, style, chartCaption(chart, shown))}</figure>`).join('')
+        + neverCards.join('');
     }
-    if (missing.length) {
+    const shownAsCards = !combine && charts.length >= 2;
+    if (missing.length && shownAsCards) {
+      $('h-missing').hidden = false;
+      $('h-missing').textContent = `${charts.length} of ${factions.length} factions roll this in these years. The other ${missing.length} have a card each after the charts; a different rating or year range may change that.`;
+    } else if (missing.length) {
       const names = missing.map(({ faction }) => `${factionName(faction, years[years.length - 1])} (${faction.key})`).join(', ');
       $('h-missing').hidden = false;
       $('h-missing').textContent = combine
         ? `Never rolled in these years, so they count as zero in the average: ${names}.`
         : `Never rolled in these years, so not charted: ${names}.`;
     }
+  }
+
+  /** "Average of 32 factions (AML, BAN, CBS, CB, CCC +27 more)": a long list is cut, so the caption stays one line. */
+  function averageCaption(factions) {
+    const codes = factions.map(({ faction }) => faction.key);
+    const listed = codes.length > 6 ? `${codes.slice(0, 5).join(', ')} +${codes.length - 5} more` : codes.join(', ');
+    return `Average of ${codes.length} factions (${listed})`;
+  }
+
+  /** The ratings in use, counted: "Second Line x26, C x5, Solahma x1". */
+  function ratingSummary(factions) {
+    const counts = new Map();
+    for (const { rating } of factions) counts.set(rating, (counts.get(rating) || 0) + 1);
+    return [...counts.entries()].sort((first, second) => second[1] - first[1])
+      .map(([rating, count]) => (factions.length === 1 ? rating : `${rating} x${count}`)).join(', ');
   }
 
   /**
@@ -2612,8 +2732,17 @@
     $('h-measure').addEventListener('change', (event) => { state.historyMeasure = event.target.value; render(); });
     $('h-faction-filter').addEventListener('input', renderHistoryPicker);
     $('h-clear').addEventListener('click', () => { state.historyFactions = []; render(); });
+    $('h-all').addEventListener('click', () => { state.historyFactions = coveredFactionKeys(null); render(); });
     // Opening a group is kept in state, since every redraw rebuilds the list; the tick-all box in a header does not toggle it
     $('h-faction-groups').addEventListener('click', (event) => {
+      // "only": this group and nothing else, so All Clans is the Clans alone rather than the Clans plus earlier picks
+      const onlyButton = event.target.closest('[data-group-only]');
+      if (onlyButton) {
+        event.preventDefault();
+        state.historyFactions = coveredFactionKeys(onlyButton.dataset.groupOnly);
+        render();
+        return;
+      }
       const summary = event.target.closest('summary');
       if (!summary || event.target.closest('label')) return;
       event.preventDefault();
@@ -2624,6 +2753,11 @@
     $('h-faction-groups').addEventListener('change', (event) => {
       const box = event.target;
       if (box.dataset.group) {
+        // Still on the starter picks: ticking a whole group means "show me this group", so the starters go.
+        // After the person has changed the picks themselves, a group box adds to them.
+        const onStarters = state.historyFactions.length === STARTER_FACTIONS.length
+          && STARTER_FACTIONS.every((key) => state.historyFactions.includes(key));
+        if (box.checked && onStarters) state.historyFactions = [];
         setGroupTicked(box.dataset.group, box.checked);
       } else if (box.dataset.faction) {
         const key = box.dataset.faction;
@@ -2672,6 +2806,7 @@
       ['Years', `${firstYear()}–${lastYear()}`]];
     $('ratx-build').innerHTML = buildFacts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('');
     $('ratx-filters').hidden = false;
+    attachFieldTips();
     wireEvents();
     render();
     if (state.editing !== null) $('t-editor').scrollIntoView({ block: 'start' });
