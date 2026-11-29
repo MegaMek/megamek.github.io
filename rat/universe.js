@@ -631,29 +631,67 @@
     if (!entry) return `<span class="uw-faction"><span class="ux-code">${esc(key)}</span></span>`;
     // The files can name a faction in years it does not exist, most often in an entry with no dates; say so
     const gone = existsIn(entry, year) ? '' : ' is-gone';
-    return `<a href="#" class="uw-faction${gone}" data-faction="${esc(key)}"${gone ? ` title="Does not exist in ${year}"` : ''}>${emblem(entry, year, 'is-small')}<span>${esc(nameIn(entry, year))}</span></a>`;
+    // The title carries the full name, for a name cut short by a narrow column
+    const name = nameIn(entry, year);
+    return `<a href="#" class="uw-faction${gone}" data-faction="${esc(key)}" title="${esc(gone ? `${name}: does not exist in ${year}` : name)}">${emblem(entry, year, 'is-small')}<span>${esc(name)}</span></a>`;
   };
 
   /** One party as words: who, and its own dates when they differ from the entry's. */
+  /** More rows than this and a card takes the full width, with its rows in columns, so nothing scrolls inside it. */
+  const WIDE_CARD_ROWS = 6;
+
+  /**
+   * One line of factions joined by a word: "A vs B", "A and B". Two factions sit in fixed columns so a list of
+   * pairs lines up; more than two wrap. The dates, when given, sit at the end of the same line.
+   */
+  function factionRowHtml(codes, joinWord, year, options = {}) {
+    const chips = codes.map((key) => factionChip(key, year));
+    const joiner = `<span class="uw-versus">${esc(joinWord)}</span>`;
+    // Years only on the row, so the names keep their room; the full dates show on hover
+    const dates = options.start || options.end
+      ? `<span class="uw-dates" title="${esc(datesText(options.start, options.end))}">${esc(yearsShort(options.start, options.end))}</span>`
+      : '';
+    const note = options.note ? `<span class="uw-versus">${esc(options.note)}</span>` : '';
+    const classes = `uw-party${codes.length === 2 ? ' is-pair' : ''}${options.off ? ' is-off' : ''}`;
+    return `<div class="${classes}">${chips.join(joiner)}${note}${dates}</div>`;
+  }
+
+  /** A span of dates as years: "2830-2864", "until 3057", "from 3059". */
+  function yearsShort(start, end) {
+    const first = yearOf(start);
+    const last = yearOf(end);
+    if (first !== null && last !== null) return first === last ? String(first) : `${first}-${last}`;
+    return first !== null ? `from ${first}` : `until ${last}`;
+  }
+
+  /**
+   * The rows of a card, and whether there are enough of them to make the card wide. When any row has dates, every
+   * row keeps a date column, so the names line up down the card.
+   */
+  function cardRows(rows) {
+    const hasDates = rows.some((row) => row.includes('class="uw-dates"'));
+    return { html: `<div class="uw-pairs${hasDates ? ' has-dates' : ''}">${rows.join('')}</div>`, wide: rows.length > WIDE_CARD_ROWS ? ' is-wide' : '' };
+  }
+
   function partyHtml(entry, party, year, onlyThisYear) {
-    const joiner = entry.kind === 'wars' ? '<span class="uw-versus">vs</span>' : '<span class="uw-versus">and</span>';
-    const ownDates = party.start !== entry.start || party.end !== entry.end;
+    const ownDates = (party.start !== entry.start || party.end !== entry.end) && entry.parties.length > 1;
     const factions = [...new Set(onlyThisYear ? presentIn(party.factions, year) : party.factions)];
-    // The files write a faction at war with itself by naming it twice
-    const internal = factions.length === 1 && entry.kind === 'wars' ? '<span class="uw-versus">an internal war</span>' : '';
-    return `<div class="uw-party${partyHappening(party, year) ? '' : ' is-off'}">${factions.map((key) => factionChip(key, year)).join(joiner)}${internal}`
-      + `${ownDates && entry.parties.length > 1 ? ` <span class="ratx-hint">${esc(datesText(party.start, party.end))}</span>` : ''}</div>`;
+    return factionRowHtml(factions, entry.kind === 'wars' ? 'vs' : 'and', year, {
+      // The files write a faction at war with itself by naming it twice
+      note: factions.length === 1 && entry.kind === 'wars' ? 'an internal war' : '',
+      start: ownDates ? party.start : '', end: ownDates ? party.end : '',
+      off: !partyHappening(party, year),
+    });
   }
 
   function entryCardHtml(entry, year, selectedId) {
     // A card is about the chosen year: only the groups in effect then, and only the factions that exist then
-    let who = entry.parties.filter((party) => partyHappening(party, year)).map((party) => partyHtml(entry, party, year, true)).join('');
-    if (entry.kind === 'contained') {
-      who = `<div class="uw-party">${factionChip(entry.raw.contained, year)}<span class="uw-versus">inside</span>${factionChip(entry.raw.host, year)}</div>`;
-    }
-    return `<li class="uw-card is-${entry.kind}${entry.id === selectedId ? ' is-current' : ''}"><button type="button" class="uw-card-head" data-war="${esc(entry.id)}">`
+    let rows = entry.parties.filter((party) => partyHappening(party, year)).map((party) => partyHtml(entry, party, year, true));
+    if (entry.kind === 'contained') rows = [factionRowHtml([entry.raw.contained, entry.raw.host], 'inside', year)];
+    const body = cardRows(rows);
+    return `<li class="uw-card is-${entry.kind}${body.wide}${entry.id === selectedId ? ' is-current' : ''}"><button type="button" class="uw-card-head" data-war="${esc(entry.id)}">`
       + `<span class="uw-kind">${esc(TIMELINE_KINDS[entry.kind].one)}</span><strong>${esc(entryTitle(entry, year, true))}</strong>`
-      + `<span class="ratx-hint">${esc(datesText(entry.start, entry.end))}</span></button>${who}</li>`;
+      + `<span class="ratx-hint">${esc(datesText(entry.start, entry.end))}</span></button>${body.html}</li>`;
   }
 
   /** Whether any of these factions matches the search box, by exact code or part of its name. An empty box matches all. */
@@ -668,12 +706,12 @@
     const rivals = diplomacy.filter((item) => item.kind === 'rivalries'
       && happeningIn(item.factions, item.start, item.end, year) && factionsMatchSearch(item.factions, year));
     if (rivals.length === 0) return { count: 0, html: '' };
-    const rows = rivals.map((item) => `<div class="uw-party">${presentIn(item.factions, year).map((key) => factionChip(key, year)).join('<span class="uw-versus">and</span>')}`
-      + `${item.start || item.end ? ` <span class="ratx-hint">${esc(datesText(item.start, item.end))}</span>` : ''}</div>`).join('');
+    const body = cardRows(rivals.map((item) => factionRowHtml(presentIn(item.factions, year), 'and', year,
+      { start: item.start, end: item.end })));
     return {
       count: rivals.length,
-      html: `<li class="uw-card is-rivalries"><div class="uw-card-head"><span class="uw-kind">Rivalry</span>`
-        + `<strong>${rivals.length} pair${rivals.length === 1 ? '' : 's'} of rivals</strong></div>${rows}</li>`,
+      html: `<li class="uw-card is-rivalries${body.wide}"><div class="uw-card-head"><span class="uw-kind">Rivalry</span>`
+        + `<strong>${rivals.length} pair${rivals.length === 1 ? '' : 's'} of rivals</strong></div>${body.html}</li>`,
     };
   }
 
@@ -684,10 +722,11 @@
       if (presentIn([item.faction], year).length === 0 || !entryByKey.has(item.faction)) continue;
       const exceptions = presentIn([...new Set(item.exceptions.flat())], year);
       if (!factionsMatchSearch([item.faction, ...exceptions], year)) continue;
-      cards.push(`<li class="uw-card is-neutral"><div class="uw-card-head"><span class="uw-kind">Neutral</span>`
-        + `<strong>${esc(nameOfCode(item.faction, year))}</strong></div><div class="uw-party">${factionChip(item.faction, year)}`
-        + `<span class="uw-versus">${exceptions.length ? 'is neutral, except towards' : 'is neutral towards everyone'}</span></div>`
-        + `${exceptions.length ? `<div class="uw-party">${exceptions.map((key) => factionChip(key, year)).join('')}</div>` : ''}</li>`);
+      const wide = exceptions.length > WIDE_CARD_ROWS ? ' is-wide' : '';
+      cards.push(`<li class="uw-card is-neutral${wide}"><div class="uw-card-head"><span class="uw-kind">Neutral</span>`
+        + `<strong>${esc(nameOfCode(item.faction, year))}</strong>`
+        + `<span class="ratx-hint">${exceptions.length ? `neutral, except towards ${exceptions.length} faction${exceptions.length === 1 ? '' : 's'}` : 'neutral towards everyone'}</span></div>`
+        + `${exceptions.length ? `<div class="uw-pairs">${exceptions.map((key) => `<div class="uw-party">${factionChip(key, year)}</div>`).join('')}</div>` : ''}</li>`);
     }
     return { count: cards.length, html: cards.join('') };
   }
@@ -740,15 +779,13 @@
     const fileLink = MM_DATA_FILE + entry.file.split('/').map(encodeURIComponent).join('/');
     // The details are about the whole entry, so every group is listed; ones not in effect this year are greyed
     let who = entry.parties.map((party) => partyHtml(entry, party, year, false)).join('');
-    if (entry.kind === 'contained') {
-      who = `<div class="uw-party">${factionChip(entry.raw.contained, year)}<span class="uw-versus">inside</span>${factionChip(entry.raw.host, year)}</div>`;
-    }
+    if (entry.kind === 'contained') who = factionRowHtml([entry.raw.contained, entry.raw.host], 'inside', year);
     $('uw-detail').innerHTML = `<div class="ratx-panel-head"><div><p class="ratx-eyebrow">${esc(TIMELINE_KINDS[entry.kind].one)} · ${esc(datesText(entry.start, entry.end))}</p>`
       + `<h2>${esc(entryTitle(entry, year))}</h2></div><div class="uw-detail-actions">`
       + `${entry.start ? `<button type="button" class="ratx-button-quiet" data-war-year="${Number(entry.start.slice(0, 4))}">Go to ${Number(entry.start.slice(0, 4))}</button>` : ''}`
       + `<a class="ratx-button-quiet" href="${esc(fileLink)}" target="_blank" rel="noopener">Open ${esc(entry.file.split('/').pop())} on GitHub</a>`
       + '<button type="button" class="ratx-button-quiet" data-war-close>Close</button></div></div>'
-      + `<div class="uw-detail-who">${who}</div>`
+      + `<div class="uw-detail-who uw-pairs">${who}</div>`
       + '<p class="ratx-help ux-fields-help">Every key of this entry, as the file has it.</p>'
       + '<div class="ratx-scroll"><table class="ratx-table ux-fields"><thead><tr><th scope="col">Key</th><th scope="col">Value</th><th scope="col">What it means</th></tr></thead>'
       + `<tbody>${rows}</tbody></table></div>`;
