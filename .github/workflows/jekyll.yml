@@ -11,12 +11,12 @@ on:
   push:
     branches: ["main"]
 
-  # Runs after the daily download snapshot and the RAT Explorer data update
-  # commit new data. Both bots push with GITHUB_TOKEN, which does not trigger
+  # Runs after the daily download snapshot and the two explorer data updates
+  # commit new data. The bots push with GITHUB_TOKEN, which does not trigger
   # the push event above, so without this the live site would never pick up
   # the new data.
   workflow_run:
-    workflows: ["Snapshot download counts", "Update RAT Explorer data"]
+    workflows: ["Snapshot download counts", "Update RAT Explorer data", "Update Universe Explorer data"]
     types: [completed]
 
   # Allows you to run this workflow manually from the Actions tab

@@ -99,6 +99,16 @@
   background-size: 100% 2px, 2px 100%, 100% 2px, 2px 100%, 100% 2px, 2px 100%, 100% 2px, 2px 100%;
 }
 .ratx-button:hover { --frame: var(--bt-yellow-strong); color: var(--bt-yellow-strong); background-color: var(--bt-yellow-background); }
+/* The explorer's own sections; the tabs below belong to the section that is open */
+.ratx-sections-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color); }
+.ratx-brand { font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--bt-yellow); }
+.ratx-sections { display: flex; flex-wrap: wrap; gap: 4px 22px; font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.ratx-section { padding: 6px 0; color: var(--text-color-tertiary); border-bottom: 2px solid transparent; }
+.ratx-section.is-current { color: var(--text-color); border-bottom-color: var(--bt-yellow); }
+.ratx-section.is-soon { cursor: help; }
+.ratx-section small { font-size: 10px; margin-left: 4px; padding: 1px 5px; background: var(--background-color-light); color: var(--text-color-secondary); letter-spacing: 0.08em; }
+.ratx-credit { margin-top: 12px !important; font-size: 12px; line-height: 1.5; color: var(--text-color-tertiary); }
+#ratx-universe-build:empty { display: none; }
 .ratx-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* Inputs */

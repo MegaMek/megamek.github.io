@@ -1,9 +1,9 @@
 ---
 layout: explorer
-title: RAT Explorer
+title: MegaMek's Universe Explorer
 permalink: /rat/
 hide_carousel: true
-description: "The chance that one roll on a faction's random assignment table gives each unit, worked out the way the MegaMek RAT Generator does it."
+description: "The data behind MegaMek's universe, in plain form: which units each faction rolls and how often, worked out the way the MegaMek RAT Generator does it. Factions, wars and alliances are coming."
 stylesheets:
   - "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;800&family=Roboto+Condensed:wght@400;700;800&display=swap"
   - "/rat/rat.css"
@@ -13,13 +13,21 @@ scripts:
   - "/rat/rat.js"
 ---
 <div class="ratx" id="ratx">
+  <div class="ratx-sections-bar">
+    <p class="ratx-brand">MegaMek's Universe Explorer</p>
+    <nav class="ratx-sections" aria-label="Sections">
+      <span class="ratx-section is-current" aria-current="page">Units</span>
+      <span class="ratx-section is-soon" title="Every faction and command: its years, capital, leaders, rating scale, who it borrows units from, and every field in its file. Coming next.">Factions <small>soon</small></span>
+      <span class="ratx-section is-soon" title="Who is at war or allied in a given year, from the faction diplomacy files. Coming after Factions.">Wars and alliances <small>soon</small></span>
+    </nav>
+  </div>
   <header class="ratx-header">
     <div>
-      <p class="ratx-eyebrow">RAT Probability Explorer</p>
+      <p class="ratx-eyebrow">Units · random assignment tables</p>
       <h1 id="ratx-title">Random Assignment Tables</h1>
       <p class="ratx-sub">The chance that one roll on a faction's table gives each unit, worked out the way the MegaMek RAT Generator does it. Change any availability code to see how the odds move.</p>
     </div>
-    <nav class="ratx-tabs" aria-label="Views">
+    <nav class="ratx-tabs" aria-label="Units views">
       <button type="button" class="ratx-tab" data-view="table" aria-pressed="true">Roll table</button>
       <button type="button" class="ratx-tab" data-view="history" aria-pressed="false">Unit across years</button>
       <button type="button" class="ratx-tab" data-view="compare" aria-pressed="false">Compare factions</button>
@@ -428,5 +436,7 @@ scripts:
       </section>
     </div>
     <dl class="ratx-about-meta" id="ratx-build"></dl>
+    <dl class="ratx-about-meta" id="ratx-universe-build"></dl>
+    <p class="ratx-credit">Faction, command and diplomacy data, faction logos and era badges come from <a href="https://github.com/MegaMek/mm-data" target="_blank" rel="noopener">MegaMek Data</a>, &copy; The MegaMek Team, licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>. Faction names and logos are trademarks of their owners; see the notice at the foot of this page.</p>
   </footer>
 </div>

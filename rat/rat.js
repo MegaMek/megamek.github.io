@@ -1,5 +1,5 @@
 /*
- * RAT Probability Explorer page. Runs RatGen (ratgen.js), the browser copy of MegaMek's RAT Generator, on
+ * MegaMek's Universe Explorer page; today its Units section, which began as the RAT Probability Explorer. Runs RatGen (ratgen.js), the browser copy of MegaMek's RAT Generator, on
  * data/inputs.json.gz written by megamek.utilities.ratdata.RatInputExporter.
  *
  * Two engines are kept: "base" never changes and gives the published odds; "work" carries the person's test edits.
@@ -105,15 +105,37 @@
   };
 
   // ---------------------------------------------------------------- loading
-  async function loadInputs() {
-    const response = await fetch(`${DATA_URL}inputs.json.gz`);
-    if (!response.ok) throw new Error('Could not load inputs.json.gz');
+  /** Fetches a JSON file from the data folder, unpacking it when the server sent it still gzipped. */
+  async function loadJson(fileName) {
+    const response = await fetch(`${DATA_URL}${fileName}`);
+    if (!response.ok) throw new Error(`Could not load ${fileName}`);
     let bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
       const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
       bytes = new Uint8Array(await new Response(stream).arrayBuffer());
     }
     return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  const loadInputs = () => loadJson('inputs.json.gz');
+
+  // The universe bundle: every faction, command and diplomacy file of mm-data, every key as written, built by
+  // .github/scripts/build_universe_data.py. The Units section does not need it, so it loads after the page is up
+  // and a failure only costs the line that reports it. The Factions and Wars sections will read from it.
+  let universe = null;
+  async function loadUniverse() {
+    const facts = $('ratx-universe-build');
+    try {
+      universe = await loadJson('universe/universe.json.gz');
+      let entries = 0;
+      for (const file of universe.diplomacy) for (const list of Object.values(file.data)) entries += Array.isArray(list) ? list.length : 0;
+      const rows = [['Universe data', `mm-data ${universe.source.commit.slice(0, 7) || 'unknown'}`],
+        ['Factions', universe.factions.length], ['Commands', universe.commands.length],
+        ['Wars, alliances and other diplomacy entries', entries], ['Faction logos', universe.images.logos.length]];
+      facts.innerHTML = rows.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('');
+    } catch (error) {
+      facts.innerHTML = `<div><dt>Universe data</dt><dd>not loaded (${esc(error.message)})</dd></div>`;
+    }
   }
 
   // ---------------------------------------------------------------- helpers
@@ -893,7 +915,7 @@
     const quote = (text) => `"${String(text).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
     const list = (name, values) => (values.length ? [`${name}:`, ...values.map((value) => `  - ${value.includes(':') || value.includes('#') ? quote(value) : value}`)] : []);
     const lines = [
-      '# Custom faction, made with the MegaMek RAT Explorer.',
+      '# Custom faction, made with MegaMek\'s Universe Explorer.',
       `# Save it as data/universe/factions/${definition.key}.yml inside your user files directory`,
       '# (MegaMek: Client Settings, User Files Directory), then restart MegaMek or MekHQ.',
       `key: ${definition.key}`,
@@ -3518,6 +3540,7 @@
     attachFieldTips();
     wireEvents();
     render();
+    loadUniverse();
     if (state.editing !== null) $('t-editor').scrollIntoView({ block: 'start' });
   }
 

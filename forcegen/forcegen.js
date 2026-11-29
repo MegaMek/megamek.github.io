@@ -282,7 +282,7 @@
       lines.push('<p class="ratx-muted">The overnight run did not test code edits for this chassis. It tested the 12 most-picked chassis in each study.</p>');
     }
     const link = `../rat/index.html#${new URLSearchParams({ view: 'table', year: study.year, f: study.faction, edit: unit })}`;
-    lines.push(`<div class="ratx-ce-actions"><a class="fg-menu-link" href="${esc(link)}">Edit its codes in the RAT Explorer →</a><button type="button" data-action="close">Close</button></div>`);
+    lines.push(`<div class="ratx-ce-actions"><a class="fg-menu-link" href="${esc(link)}">Edit its codes in the Universe Explorer →</a><button type="button" data-action="close">Close</button></div>`);
     unitMenu.innerHTML = lines.join('');
     unitMenu.hidden = false;
     menuAnchor = anchor;
