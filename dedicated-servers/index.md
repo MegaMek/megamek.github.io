@@ -35,15 +35,26 @@ List will be updated as servers are added, removed, and updated.
 |raliasraiders.ca |3062|0.51.0 (Milestone)|2048M - Regimental? |[RR] Sierra Invenio|
 |raliasraiders.ca |3067|0.51.0 (Milestone)|2048M - Regimental? |[RR] Sierra Invenio|
 |raliasraiders.ca |3081|0.51.0 (Milestone)|2048M - Regimental? |[RR] Sierra Invenio|
+|megamek.lynxx-it.de                 |2346|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|megamek.lynxx-it.de                 |2348|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|megamek.lynxx-it.de                 |2350|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|megamek.lynxx-it.de                 |2352|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|megamek.lynxx-it.de                 |2354|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|megamek.lynxx-it.de                 |2356|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|megamek.lynxx-it.de                 |2358|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|megamek.lynxx-it.de                 |2360|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|megamek.lynxx-it.de                 |2362|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|megamek.lynxx-it.de                 |2364|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|megamek.lynxx-it.de                 |2366|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
 {: .table .table-sm .table-striped .server-table}
 
 ### Development
 
 |Server Name|Port Number|Version|Game Size|Provided By|
 |:------|:-----:|:--------:|:--:|-------:|
-|hells-horses.megamek.games   |2346|0.51.0|768M - Companies    |MegaMek Team|
-|blackhearts.megamek.games    |2346|0.51.0|768M - Companies    |MegaMek Team|
-|wolverines.megamek.games     |2346|0.51.0|768M - Companies    |MegaMek Team|
+|hells-horses.megamek.games   |2346|0.51.01.15|768M - Companies    |MegaMek Team|
+|blackhearts.megamek.games    |2346|0.51.01.15|768M - Companies    |MegaMek Team|
+|wolverines.megamek.games     |2346|0.51.01.15|768M - Companies    |MegaMek Team|
 |raliasraiders.ca |2823|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|
 |raliasraiders.ca |3049|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|
 |raliasraiders.ca |3057|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|
@@ -58,17 +69,6 @@ List will be updated as servers are added, removed, and updated.
 |Server Name|Port Number|Version|Game Size|Provided By|
 |:------|:-----:|:--------:|:--:|-------:|
 |magistracy-of-canopus.megamek.games |2346|0.48.0 (Stable)|512M - Companies    |Delra|
-|megamek.lynxx-it.de                 |2346|0.48.0 (Stable)|Companies|Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2348|0.48.0 (Stable)|Companies|Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2350|0.48.0 (Stable)|Companies|Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2352|0.48.0 (Stable)|Companies|Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2354|0.48.0 (Stable)|Companies|Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2356|0.48.0 (Stable)|Companies|Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2358|0.48.0 (Stable)|Companies|Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2360|0.48.0 (Stable)|Companies|Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2362|0.48.0 (Stable)|Companies|Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2364|0.48.0 (Stable)|Companies|Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2366|0.48.0 (Stable)|Companies|Hutti (LynX-IT)|
 |houseofmors.megamek.games    |2346|0.50.03|768M - Companies    |Mors2657|
 |houseofmors2.megamek.games   |2346|0.50.03|768M - Companies    |Mors2657|
 {: .table .table-sm .table-striped .server-table}
