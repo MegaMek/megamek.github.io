@@ -77,6 +77,7 @@ content they change:
   - `faq.html`: FAQ Information
   - `downloads.html` and `installation.html`: Redirect to `installing_and_updating.html`, so old links keep working
   - `servers.md`: Current games that are being announced for anyone to join.
+- The `dedicated-servers` directory holds the public server list and the guides for hosting a dedicated server (install, Docker, update, custom data, stress tests). These pages moved here from megamek.games. `_includes/server_nav.html` is the sub-menu they share.
 - The `wiki` directory contains additional markdown files for supplementary content that is not directly used in the main navbar but that can be linked to and is available at `wiki/name_of_file.html` when the site is compiled.
 
 More information about using markdown to write pages can be found

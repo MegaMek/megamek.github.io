@@ -87,8 +87,8 @@ ___
 ##### I'd like to run a server
 
 If your interested in setting up and running a dedicated server one of our
-contributors (TapEnvy.us LLC) has set up a page with a list of
-[dedicated servers](https://megamek.games/) and a how-to.
+contributors (TapEnvy.us LLC) wrote our list of
+[dedicated servers](/dedicated-servers/) and a how-to.
 
 ___
 
