@@ -35,26 +35,26 @@ List will be updated as servers are added, removed, and updated.
 |raliasraiders.ca |3062|0.51.0 (Milestone)|2048M - Regimental? |[RR] Sierra Invenio|
 |raliasraiders.ca |3067|0.51.0 (Milestone)|2048M - Regimental? |[RR] Sierra Invenio|
 |raliasraiders.ca |3081|0.51.0 (Milestone)|2048M - Regimental? |[RR] Sierra Invenio|
-|megamek.lynxx-it.de                 |2346|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2348|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2350|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2352|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2354|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2356|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2358|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2360|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2362|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2364|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
-|megamek.lynxx-it.de                 |2366|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2346/)                 |2346|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2348/)                 |2348|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2350/)                 |2350|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2352/)                 |2352|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2354/)                 |2354|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2356/)                 |2356|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2358/)                 |2358|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2360/)                 |2360|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2362/)                 |2362|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2364/)                 |2364|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
+|[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2366/)                 |2366|0.51.0 (Milestone)|2048M - Regimental |Hutti (LynX-IT)|
 {: .table .table-sm .table-striped .server-table}
 
 ### Development
 
 |Server Name|Port Number|Version|Game Size|Provided By|
 |:------|:-----:|:--------:|:--:|-------:|
-|hells-horses.megamek.games   |2346|0.51.01.15|768M - Companies    |MegaMek Team|
-|blackhearts.megamek.games    |2346|0.51.01.15|768M - Companies    |MegaMek Team|
-|wolverines.megamek.games     |2346|0.51.01.15|768M - Companies    |MegaMek Team|
+|[hells-horses.megamek.games](https://hells-horses.megamek.games/backup/)   |2346|0.51.01.15|768M - Companies    |MegaMek Team|
+|[blackhearts.megamek.games](https://blackhearts.megamek.games/backup/)    |2346|0.51.01.15|768M - Companies    |MegaMek Team|
+|[wolverines.megamek.games](https://wolverines.megamek.games/backup/)     |2346|0.51.01.15|768M - Companies    |MegaMek Team|
 |raliasraiders.ca |2823|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|
 |raliasraiders.ca |3049|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|
 |raliasraiders.ca |3057|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|
@@ -75,29 +75,9 @@ List will be updated as servers are added, removed, and updated.
 
 ## Saved Games
 
-Type `/save <name>` in chat to save a game on the server, and `/load <name>` to pick it up later. The servers
-below also put their saves online, so you can download a copy:
-
-|Server|Saved Games|
-|:------|:------|
-|blackhearts.megamek.games|[Download saves](https://blackhearts.megamek.games/backup/)|
-|hells-horses.megamek.games|[Download saves](https://hells-horses.megamek.games/backup/)|
-|wolverines.megamek.games|[Download saves](https://wolverines.megamek.games/backup/)|
-|megamek.lynxx-it.de port 2346|[Download saves](https://megamek.lynxx-it.de/backup/2346/)|
-|megamek.lynxx-it.de port 2348|[Download saves](https://megamek.lynxx-it.de/backup/2348/)|
-|megamek.lynxx-it.de port 2350|[Download saves](https://megamek.lynxx-it.de/backup/2350/)|
-|megamek.lynxx-it.de port 2352|[Download saves](https://megamek.lynxx-it.de/backup/2352/)|
-|megamek.lynxx-it.de port 2354|[Download saves](https://megamek.lynxx-it.de/backup/2354/)|
-|megamek.lynxx-it.de port 2356|[Download saves](https://megamek.lynxx-it.de/backup/2356/)|
-|megamek.lynxx-it.de port 2358|[Download saves](https://megamek.lynxx-it.de/backup/2358/)|
-|megamek.lynxx-it.de port 2360|[Download saves](https://megamek.lynxx-it.de/backup/2360/)|
-|megamek.lynxx-it.de port 2362|[Download saves](https://megamek.lynxx-it.de/backup/2362/)|
-|megamek.lynxx-it.de port 2364|[Download saves](https://megamek.lynxx-it.de/backup/2364/)|
-|megamek.lynxx-it.de port 2366|[Download saves](https://megamek.lynxx-it.de/backup/2366/)|
-{: .table .table-sm .table-striped .server-table}
-
-On the MegaMek Team servers, saves older than 30 days move to the `archive` folder, and saves from earlier
-MegaMek versions are kept there too.
+Type `/save <name>` in chat to save a game on the server, and `/load <name>` to pick it up later. A server
+name shown as a link puts its saves online: click it to download a copy. On the MegaMek Team servers, saves
+older than 30 days, and saves from earlier MegaMek versions, are in the `archive` folder.
 
 ## Scheduled Server Restarts
 
