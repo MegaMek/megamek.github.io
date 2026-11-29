@@ -226,6 +226,39 @@
 .ratx-chart svg { width: 100%; height: auto; display: block; }
 .ratx-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; margin-top: 8px; color: var(--text-color-secondary); }
 .ratx-swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+
+/* Unit across years: legend entries and lines highlight together; one small chart per faction */
+.ratx-legend-item { display: inline-flex; align-items: center; gap: 6px; cursor: default; transition: opacity 0.15s ease; }
+.ratx-legend-item.is-dim { opacity: 0.35; }
+.ratx-chart g[data-series] { transition: opacity 0.15s ease; }
+.ratx-chart g[data-series].is-dim { opacity: 0.1; }
+.ratx-chart-caption, .ratx-small-chart figcaption {
+  font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-size: 13px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-color-secondary); margin-bottom: 4px !important;
+}
+.ratx-chart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 18px 20px; }
+.ratx-small-chart { margin: 0; padding: 10px 10px 4px; border: 1px solid #333; background: rgba(0, 0, 0, 0.2); min-width: 0; }
+#h-missing { margin-top: 10px !important; }
+.ratx-hchart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: 8px; }
+.ratx-hchart-head[hidden], .ratx-hchart-head [hidden] { display: none; }
+.ratx-small-chart figcaption .ratx-hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+/* Unit across years: picks and the faction checkboxes */
+.ratx-hunit-row { display: flex; gap: 8px; }
+.ratx-hunit-row input { flex: 1 1 auto; min-width: 0; }
+.ratx-hsubjects { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.ratx-hsubjects:empty { display: none; }
+.ratx-hsubject { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; font-size: 13px; background: var(--background-color-light); border: 1px solid var(--border-color); }
+.ratx-swatch-line { display: inline-flex; }
+.ratx-hsubject-remove { border: 0; background: transparent; color: var(--text-color-secondary); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.ratx-hsubject-remove:hover { color: var(--damaged); }
+.ratx-hpicker { display: flex; flex-direction: column; gap: 10px; }
+.ratx-hpicker-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ratx-hpicker-head input { flex: 0 1 280px; }
+.ratx-hpicker-groups { display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; padding-right: 4px; }
+.ratx-hpicker-groups legend .ratx-check { display: inline-flex; font-size: 12px; }
+.ratx-hpicker-groups .ratx-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 0 12px; }
+.ratx-hpicker-groups .ratx-checks .ratx-check { min-height: 28px; font-size: 13px; text-transform: none; }
 .ratx-heat { border-collapse: separate; border-spacing: 3px; padding: 8px 12px 12px; }
 .ratx-heat thead th { background: transparent; border-bottom: 0; }
 .ratx-heat td { border-bottom: 0; text-align: center; }

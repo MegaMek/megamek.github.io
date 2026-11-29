@@ -12,6 +12,16 @@
   const MAX_ROWS = 60;
   // MekBay palette on a dark ground: BT yellow, friendly blue, semantic cyan, enemy red, success green, focus lavender
   const SERIES_COLORS = ['#eaae3f', 'rgb(100, 180, 255)', '#17a2b8', 'rgb(220, 80, 80)', '#7dcc80', 'rgb(192, 192, 255)'];
+  // Past the six colours above, lines also need two more colours and dash patterns to tell apart
+  const EXTRA_COLORS = ['#ff8c42', '#e377c2'];
+  const SERIES_DASHES = ['', '8 5', '2 4', '10 4 2 4'];
+  // Whole-region tables (Inner Sphere, Clan, Periphery general): listed, but a group's tick-all leaves them out
+  const GENERAL_FACTIONS = new Set(['IS', 'CLAN', 'Periphery']);
+  const FACTION_GROUPS = ['Inner Sphere', 'Clans', 'Periphery', 'Minor and other'];
+  const CHASSIS_SUFFIX = ' (all variants)';
+  const MAX_SUBJECTS = 5;
+  const BIG_CHART = { width: 1200, height: 420, left: 64, right: 1150, top: 20, bottom: 370, font: 12, ticks: 9 };
+  const SMALL_CHART = { width: 600, height: 330, left: 70, right: 585, top: 16, bottom: 286, font: 17, ticks: 5 };
   const WEIGHT_CLASS = ['Ultra light', 'Light', 'Medium', 'Heavy', 'Assault', 'Super heavy', 'Small craft',
     'Small DropShip', 'Medium DropShip', 'Large DropShip', 'Small WarShip', 'Large WarShip', 'Small support',
     'Medium support', 'Large support'];
@@ -74,13 +84,15 @@
   let work = null;
   const factionByKey = new Map();
   const unitIndexByName = new Map();
+  const chassisByLabel = new Map(); // "<chassis> (all variants)" -> entry of inputs.chassis
   const edits = new Map(); // "level|era|index|faction" -> { level, era, index, faction, before, after }
   let renderToken = 0;
 
   const state = {
     view: 'table', year: 3151, faction: 'IS', unitType: 0, ratings: ['C'], query: '', showAll: false,
     weights: [], motives: null, network: 0, roles: [], strictness: 2, editing: null, extraRows: { model: [], chassis: [] },
-    showCommands: false,
+    showCommands: false, historyFactions: ['FS', 'LA', 'DC', 'CC', 'FWL'], historySubjects: ['Atlas AS7-D'],
+    historySameScale: false,
   };
 
   // ---------------------------------------------------------------- loading
@@ -210,8 +222,10 @@
     state.roles = params.has('roles') ? params.get('roles').split(',').filter(Boolean) : [];
     state.strictness = params.has('s') ? Number(params.get('s')) || 2 : 2;
     state.showCommands = params.get('cmd') === '1';
-    if (params.has('unit')) $('h-unit').value = params.get('unit');
-    if (params.has('hf')) $('h-factions').value = params.get('hf');
+    // unit holds up to five names split by "~"; older links hold one
+    if (params.has('unit')) state.historySubjects = params.get('unit').split('~').map((name) => name.trim()).filter(Boolean).slice(0, MAX_SUBJECTS);
+    state.historySameScale = params.get('hs') === '1';
+    if (params.has('hf')) state.historyFactions = parseFactionList(params.get('hf'), Infinity);
     if (params.has('cf')) $('c-factions').value = params.get('cf');
     // edit=<unit name> opens that unit's code editor, so other pages can link straight to it
     if (params.has('edit')) {
@@ -239,7 +253,7 @@
     if (state.roles.length) params.set('roles', state.roles.join(','));
     if (state.strictness !== 2) params.set('s', state.strictness);
     if (state.showCommands) params.set('cmd', '1');
-    if (state.view === 'history') { params.set('unit', $('h-unit').value); params.set('hf', $('h-factions').value); }
+    if (state.view === 'history') { params.set('unit', state.historySubjects.join('~')); params.set('hf', state.historyFactions.join(',')); if (state.historySameScale) params.set('hs', '1'); }
     if (state.view === 'compare') params.set('cf', $('c-factions').value);
     if (state.editing !== null && work.models[state.editing]) params.set('edit', work.models[state.editing].key);
     history.replaceState(null, '', `#${params}`);
@@ -1080,61 +1094,411 @@
   }
 
   // ---------------------------------------------------------------- view: unit across years
-  function renderHistory() {
-    const unitName = $('h-unit').value.trim();
-    const modelIndex = unitIndexByName.get(unitName);
-    const keys = parseFactionList($('h-factions').value || state.faction, 6);
-    const from = clampYear(Number($('h-from').value) || firstYear());
-    const to = clampYear(Number($('h-to').value) || lastYear());
-    if (modelIndex === undefined) {
-      setNote(unitName ? `No unit called "${unitName}". Pick one from the list.` : 'Pick a unit to chart.');
-      $('h-chart').innerHTML = '';
-      $('h-legend').innerHTML = '';
-      return;
-    }
-    setNote('');
-    const model = work.models[modelIndex];
-    const unitType = model.unitType === 18 ? 9 : model.unitType;
-    $('ratx-title').textContent = `${model.key} across years`;
-    const years = [];
-    for (let year = from; year <= to; year++) years.push(year);
-    const series = [];
-    keys.forEach((key, i) => {
-      const faction = factionByKey.get(key);
-      const selected = factionByKey.get(state.faction);
-      const rating = equivalentRating(faction, state.ratings[0], selected ? selected.ratingSystem : []);
-      const line = (engine) => years.map((year) => {
-        if (!isActive(faction, year)) return null;
-        return chances(engine.findTable(tableParams(key, rating, year, unitType))).units.get(modelIndex) || 0;
-      });
-      series.push({ faction, rating, color: SERIES_COLORS[i], points: line(work), before: edits.size ? line(base) : null });
-    });
-    $('h-heading').textContent = `${model.key}: chance per roll on each faction's ${inputs.unitTypes[unitType]} table${edits.size ? ' (dashed: before your edits)' : ''}`;
-    drawChart(years, series);
-    $('h-legend').innerHTML = series.map((line) =>
-      `<span><span class="ratx-swatch" style="background:${line.color}"></span>${esc(factionName(line.faction, to))} (${esc(line.faction.key)}) · rating ${esc(line.rating)}</span>`).join('');
+  // Up to five units or chassis, charted over the years on each ticked faction's table.
+  //   one model:          one chart, one line per faction
+  //   one chassis:        one chart per faction, one line per variant
+  //   two to five picks:  one chart per faction, one line per pick (a chassis line is all its variants added up)
+  // With a single faction ticked, the "one chart per faction" layouts draw one full-size chart.
+
+  function historyYears() {
+    const first = clampYear(Number($('h-from').value) || firstYear());
+    const last = clampYear(Number($('h-to').value) || lastYear());
+    return first <= last ? { from: first, to: last } : { from: last, to: first };
   }
 
-  function drawChart(years, series) {
-    const width = 1200, height = 420, left = 64, right = 1150, top = 20, bottom = 370;
+  function historyGroup(faction) {
+    if (faction.clan) return 'Clans';
+    if (faction.periphery) return 'Periphery';
+    if (faction.minor) return 'Minor and other';
+    return 'Inner Sphere';
+  }
+
+  function activeBetween(faction, from, to) {
+    for (const [first, last] of faction.activeYears) if (first <= to && last >= from) return true;
+    return false;
+  }
+
+  /** Each group's factions: those active in the chart's years (commands only when Show commands is on), plus any ticked. */
+  function historyGroupMembers(from, to) {
+    const groups = new Map(FACTION_GROUPS.map((name) => [name, []]));
+    for (const faction of inputs.factions) {
+      const ticked = state.historyFactions.includes(faction.key);
+      const listed = activeBetween(faction, from, to) && (state.showCommands || !isCommand(faction));
+      if (ticked || listed) groups.get(historyGroup(faction)).push(faction);
+    }
+    for (const list of groups.values()) list.sort((a, b) => factionName(a, to).localeCompare(factionName(b, to)));
+    return groups;
+  }
+
+  /** What a group's tick-all box covers: its factions active in the chart's years, less commands and general tables. */
+  function tickAllMembers(members, from, to) {
+    const covered = [];
+    for (const faction of members) {
+      if (!isCommand(faction) && !GENERAL_FACTIONS.has(faction.key) && activeBetween(faction, from, to)) covered.push(faction);
+    }
+    return covered;
+  }
+
+  function renderHistoryPicker() {
+    const { from, to } = historyYears();
+    const query = $('h-faction-filter').value.trim().toLowerCase();
+    const picked = new Set(state.historyFactions);
+    const html = [];
+    for (const [group, members] of historyGroupMembers(from, to)) {
+      const covered = tickAllMembers(members, from, to);
+      let tickedCount = 0;
+      for (const faction of covered) if (picked.has(faction.key)) tickedCount++;
+      const shown = [];
+      for (const faction of members) {
+        const label = `${factionName(faction, to)} (${faction.key})`;
+        if (!query || label.toLowerCase().includes(query)) shown.push({ faction, label });
+      }
+      if (shown.length === 0) continue;
+      const allTicked = covered.length > 0 && tickedCount === covered.length;
+      const someTicked = tickedCount > 0 && !allTicked;
+      html.push(`<fieldset class="ratx-group"><legend>`
+        + `<label class="ratx-check"><input type="checkbox" data-group="${esc(group)}"${allTicked ? ' checked' : ''}${someTicked ? ' data-partial="1"' : ''}`
+        + `${covered.length ? '' : ' disabled'}> All ${esc(group === 'Minor and other' ? 'minor and other' : group)}</label>`
+        + ` <span class="ratx-hint">${tickedCount} of ${covered.length}</span></legend><div class="ratx-checks">`
+        + shown.map(({ faction, label }) => `<label class="ratx-check"><input type="checkbox" data-faction="${esc(faction.key)}"${picked.has(faction.key) ? ' checked' : ''}> ${esc(label)}</label>`).join('')
+        + '</div></fieldset>');
+    }
+    $('h-faction-groups').innerHTML = html.join('') || '<p class="ratx-muted">No faction matches that filter.</p>';
+    for (const box of $('h-faction-groups').querySelectorAll('[data-partial]')) box.indeterminate = true;
+    const count = state.historyFactions.length;
+    $('h-picked-count').textContent = `· ${count} ticked`;
+  }
+
+  /** Ticks or unticks every faction a group's box covers; newly ticked ones go on the end so existing colours stay put. */
+  function setGroupTicked(group, ticked) {
+    const { from, to } = historyYears();
+    const covered = tickAllMembers(historyGroupMembers(from, to).get(group) || [], from, to);
+    const coveredKeys = new Set(covered.map((faction) => faction.key));
+    if (ticked) {
+      for (const faction of covered) if (!state.historyFactions.includes(faction.key)) state.historyFactions.push(faction.key);
+    } else {
+      state.historyFactions = state.historyFactions.filter((key) => !coveredKeys.has(key));
+    }
+  }
+
+  // ---- Units or chassis to chart
+
+  /** The datalist label for each chassis with more than one model; a name shared by several chassis gets its type added. */
+  function buildChassisLabels() {
+    const nameCount = new Map();
+    for (const chassis of inputs.chassis) {
+      if (chassis.models.length > 1) nameCount.set(chassis.name, (nameCount.get(chassis.name) || 0) + 1);
+    }
+    for (const chassis of inputs.chassis) {
+      if (chassis.models.length < 2) continue;
+      let label = `${chassis.name}${CHASSIS_SUFFIX}`;
+      if (nameCount.get(chassis.name) > 1) {
+        // The key reads like "Mad Cat (Timber Wolf)[Mek]ClanOmni": the part after the name tells them apart
+        const detail = chassis.key.slice(chassis.name.length).replace(/[[\]]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
+        label = `${chassis.name} - ${detail}${CHASSIS_SUFFIX}`;
+      }
+      if (!chassisByLabel.has(label)) chassisByLabel.set(label, chassis);
+    }
+  }
+
+  /** What one name in the Units box stands for, or {@code null} when it names neither a model nor a chassis. */
+  function historySubject(name) {
+    const modelIndex = unitIndexByName.get(name);
+    if (modelIndex !== undefined) {
+      const model = work.models[modelIndex];
+      return { name, label: model.key, models: [modelIndex], unitType: model.unitType, chassis: false };
+    }
+    const chassis = chassisByLabel.get(name);
+    if (chassis) return { name, label: chassis.name, models: chassis.models.slice(), unitType: chassis.unitType, chassis: true };
+    return null;
+  }
+
+  function addHistorySubject() {
+    const name = $('h-unit').value.trim();
+    if (!name) return;
+    if (!historySubject(name)) { setNote(`No unit or chassis called "${name}". Pick one from the list.`); return; }
+    if (state.historySubjects.includes(name)) { $('h-unit').value = ''; return; }
+    if (state.historySubjects.length >= MAX_SUBJECTS) { setNote(`Up to ${MAX_SUBJECTS} units or chassis. Remove one first.`); return; }
+    state.historySubjects.push(name);
+    $('h-unit').value = '';
+    render();
+  }
+
+  function renderHistorySubjects() {
+    $('h-subjects').innerHTML = state.historySubjects.map((name, index) =>
+      `<span class="ratx-hsubject"><span class="ratx-swatch-line">${lineSwatch(seriesStyle(index))}</span>${esc(name)}`
+      + `<button type="button" class="ratx-hsubject-remove" data-remove-subject="${index}" aria-label="Remove ${esc(name)}">&times;</button></span>`).join('');
+    $('h-add').disabled = state.historySubjects.length >= MAX_SUBJECTS;
+  }
+
+  // ---- Series maths
+
+  function seriesStyle(index) {
+    const colors = SERIES_COLORS.concat(EXTRA_COLORS);
+    return { color: colors[index % colors.length], dash: SERIES_DASHES[Math.floor(index / colors.length) % SERIES_DASHES.length] };
+  }
+
+  /**
+   * Each model's chance per roll on one faction's table, year by year; {@code null} in years the faction does not
+   * exist. One table look-up per year serves every model asked about.
+   */
+  function factionPoints(engine, factionKey, rating, years, unitType, modelIndexes) {
+    const faction = factionByKey.get(factionKey);
+    const points = modelIndexes.map(() => []);
+    for (const year of years) {
+      if (!isActive(faction, year)) {
+        for (const list of points) list.push(null);
+        continue;
+      }
+      const units = chances(engine.findTable(tableParams(factionKey, rating, year, unitType))).units;
+      modelIndexes.forEach((modelIndex, i) => points[i].push(units.get(modelIndex) || 0));
+    }
+    return points;
+  }
+
+  /** Adds several year-by-year lists together, keeping {@code null} where the faction does not exist. */
+  function sumPoints(lists) {
+    return lists[0].map((value, yearIndex) => {
+      if (value === null) return null;
+      let total = 0;
+      for (const list of lists) total += list[yearIndex];
+      return total;
+    });
+  }
+
+  const peakOf = (points) => { let peak = 0; for (const value of points || []) if (value !== null && value > peak) peak = value; return peak; };
+
+  /** One faction's lines for every subject: per variant for a lone chassis, otherwise one line per pick. */
+  function subjectLines(engine, factionKey, rating, years, subjects, unitType, variantOrder) {
+    if (variantOrder) return factionPoints(engine, factionKey, rating, years, unitType, variantOrder);
+    return subjects.map((subject) => sumPoints(factionPoints(engine, factionKey, rating, years, unitType, subject.models)));
+  }
+
+  // ---- Render
+
+  function renderHistory() {
+    renderHistorySubjects();
+    renderHistoryPicker();
+    $('h-missing').hidden = true;
+    $('h-same-scale-box').hidden = true;
+    $('h-same-scale').checked = state.historySameScale;
+    const subjects = [];
+    const unknown = [];
+    for (const name of state.historySubjects) {
+      const subject = historySubject(name);
+      if (subject) subjects.push(subject); else unknown.push(name);
+    }
+    const keys = state.historyFactions.filter((key) => factionByKey.has(key));
+    if (subjects.length === 0) {
+      clearHistoryChart(unknown.length ? `No unit or chassis called "${unknown[0]}". Pick one from the list.` : 'Add a unit or chassis to chart.');
+      return;
+    }
+    if (keys.length === 0) {
+      clearHistoryChart('Tick at least one faction to chart.');
+      return;
+    }
+    const notes = [];
+    if (unknown.length) notes.push(`Left out "${unknown.join('", "')}": no unit or chassis by that name.`);
+
+    // Each table is for one unit type, so a pick of another type than the first is left out
+    const unitType = subjects[0].unitType === 18 ? 9 : subjects[0].unitType;
+    const sameType = subjects.filter((subject) => (subject.unitType === 18 ? 9 : subject.unitType) === unitType);
+    if (sameType.length < subjects.length) {
+      notes.push(`Left out ${subjects.filter((s) => !sameType.includes(s)).map((s) => `"${s.label}"`).join(', ')}: every pick must be the same unit type as the first (${inputs.unitTypes[unitType]}).`);
+    }
+    // The weight classes ticked under RAT Generator options shrink the table, so a unit outside them never rolls
+    const filteredOut = state.weights.length ? sameType.filter((subject) => subject.models.every((index) => !state.weights.includes(work.models[index].weightClass))) : [];
+    if (filteredOut.length) {
+      notes.push(`${filteredOut.map((s) => s.label).join(', ')} never rolls here: RAT Generator options limit the table to ${state.weights.map((w) => WEIGHT_CLASS[w]).join(', ')}.`);
+    }
+    setNote(notes.join(' '));
+    const { from, to } = historyYears();
+    const years = [];
+    for (let year = from; year <= to; year++) years.push(year);
+    const selected = factionByKey.get(state.faction);
+    const typeName = inputs.unitTypes[unitType];
+    const factions = keys.map((key) => {
+      const faction = factionByKey.get(key);
+      return { faction, rating: equivalentRating(faction, state.ratings[0], selected ? selected.ratingSystem : []) };
+    });
+    $('ratx-title').textContent = `${sameType.map((s) => s.label).join(', ')} across years`;
+
+    if (sameType.length === 1 && !sameType[0].chassis) {
+      renderLinePerFaction(sameType[0], factions, years, unitType, typeName);
+    } else {
+      renderChartPerFaction(sameType, factions, years, unitType, typeName);
+    }
+  }
+
+  function clearHistoryChart(message) {
+    setNote(message);
+    $('h-chart').innerHTML = '';
+    $('h-legend').innerHTML = '';
+  }
+
+  /** One model: one chart with a line per faction, as the page has always drawn it. */
+  function renderLinePerFaction(subject, factions, years, unitType, typeName) {
+    const lastYearShown = years[years.length - 1];
+    const series = [];
+    const missing = [];
+    for (const { faction, rating } of factions) {
+      const points = factionPoints(work, faction.key, rating, years, unitType, subject.models)[0];
+      const before = edits.size ? factionPoints(base, faction.key, rating, years, unitType, subject.models)[0] : null;
+      if (peakOf(points) === 0 && peakOf(before) === 0) { missing.push(faction); continue; }
+      series.push({
+        ...seriesStyle(series.length),
+        name: `${factionName(faction, lastYearShown)} (${faction.key}) · rating ${rating}`, shortName: faction.key, points, before,
+      });
+    }
+    // Keep the old picture of a flat line when nothing rolls it at all, so the note above explains an empty chart
+    if (series.length === 0 && !$('ratx-note').textContent) {
+      setNote(`${subject.label} never rolls on the ticked factions' tables in these years.`);
+    }
+    if (missing.length && series.length) {
+      $('h-missing').hidden = false;
+      $('h-missing').textContent = `Never rolled in these years, so not charted: ${missing.map((faction) => `${factionName(faction, lastYearShown)} (${faction.key})`).join(', ')}.`;
+    }
+    $('h-heading').textContent = `${subject.label}: chance per roll on each faction's ${typeName} table${beforeNote()}`;
+    $('h-chart').className = 'ratx-chart';
+    $('h-chart').innerHTML = chartSvg(years, series, seriesMax(series), BIG_CHART);
+    $('h-legend').innerHTML = legendHtml(series);
+  }
+
+  /**
+   * A lone chassis (a line per variant) or several picks (a line per pick): one chart per faction, all on the same
+   * scale so heights compare across charts. Factions where every line stays at zero are listed under the charts.
+   */
+  function renderChartPerFaction(subjects, factions, years, unitType, typeName) {
+    const byVariant = subjects.length === 1;
+    let lineNames = subjects.map((subject) => (subject.chassis ? `${subject.label} (all)` : subject.label));
+    let variantOrder = null;
+    const perFaction = factions.map(({ faction, rating }) => ({ faction, rating }));
+    if (byVariant) {
+      // Order variants by how common they are overall, so the commonest get the clearest colours; drop any never rolled
+      const models = subjects[0].models;
+      const totals = new Map(models.map((modelIndex) => [modelIndex, 0]));
+      for (const entry of perFaction) {
+        entry.raw = factionPoints(work, entry.faction.key, entry.rating, years, unitType, models);
+        models.forEach((modelIndex, i) => { for (const value of entry.raw[i]) if (value) totals.set(modelIndex, totals.get(modelIndex) + value); });
+      }
+      variantOrder = models.filter((modelIndex) => totals.get(modelIndex) > 0).sort((a, b) => totals.get(b) - totals.get(a));
+      lineNames = variantOrder.map((modelIndex) => work.models[modelIndex].model || work.models[modelIndex].key);
+    }
+    const charts = [];
+    const missing = [];
+    for (const entry of perFaction) {
+      const points = byVariant
+        ? variantOrder.map((modelIndex) => entry.raw[subjects[0].models.indexOf(modelIndex)])
+        : subjectLines(work, entry.faction.key, entry.rating, years, subjects, unitType, null);
+      const before = edits.size ? subjectLines(base, entry.faction.key, entry.rating, years, subjects, unitType, variantOrder) : null;
+      const series = points.map((list, index) => ({
+        ...seriesStyle(index), name: lineNames[index], shortName: lineNames[index], points: list, before: before ? before[index] : null,
+      }));
+      if (series.every((line) => peakOf(line.points) === 0 && peakOf(line.before) === 0)) missing.push(entry);
+      else charts.push({ ...entry, series });
+    }
+    const shown = trimToRolledYears(years, charts);
+    const subjectText = byVariant ? `${subjects[0].label}, each variant` : subjects.map((s) => s.label).join(' vs ');
+    const trimNote = shown.length < years.length ? ` · ${shown[0]}-${shown[shown.length - 1]}, the years it rolls` : '';
+    $('h-heading').textContent = `${subjectText}: chance per roll on each faction's ${typeName} table${trimNote}${beforeNote()}`;
+    const legendSeries = lineNames.map((name, index) => ({ ...seriesStyle(index), name }));
+    $('h-legend').innerHTML = legendHtml(legendSeries);
+    $('h-same-scale-box').hidden = charts.length < 2;
+    if (charts.length === 0) {
+      $('h-chart').className = 'ratx-chart';
+      $('h-chart').innerHTML = '<p class="ratx-muted">None of the ticked factions rolls this in these years.</p>';
+    } else if (charts.length === 1) {
+      $('h-chart').className = 'ratx-chart';
+      $('h-chart').innerHTML = `<p class="ratx-chart-caption">${esc(chartCaption(charts[0], shown))}</p>${chartSvg(shown, charts[0].series, seriesMax(charts[0].series), BIG_CHART)}`;
+    } else {
+      let sharedMax = 0;
+      for (const chart of charts) sharedMax = Math.max(sharedMax, seriesMax(chart.series));
+      $('h-chart').className = 'ratx-chart ratx-chart-grid';
+      $('h-chart').innerHTML = charts.map((chart) => `<figure class="ratx-small-chart"><figcaption>${esc(chartCaption(chart, shown))}`
+        + ` <span class="ratx-hint">peak ${pct(seriesMax(chart.series))}%</span></figcaption>`
+        + `${chartSvg(shown, chart.series, state.historySameScale ? sharedMax : seriesMax(chart.series), SMALL_CHART)}</figure>`).join('');
+    }
+    if (missing.length) {
+      $('h-missing').hidden = false;
+      $('h-missing').textContent = `Never rolled in these years, so not charted: ${missing.map(({ faction }) => `${factionName(faction, years[years.length - 1])} (${faction.key})`).join(', ')}.`;
+    }
+  }
+
+  /**
+   * Cuts the years down to the span where any chart has a line above zero, with a small margin, and trims every
+   * series to match. Returns the years kept. A chassis that first appears in 3050 then fills the chart width.
+   */
+  function trimToRolledYears(years, charts) {
+    let first = years.length;
+    let last = -1;
+    for (const chart of charts) {
+      for (const line of chart.series) {
+        for (const list of [line.points, line.before || []]) {
+          list.forEach((value, index) => { if (value) { first = Math.min(first, index); last = Math.max(last, index); } });
+        }
+      }
+    }
+    if (last < 0) return years;
+    const margin = Math.max(2, Math.round((last - first) * 0.03));
+    first = Math.max(0, first - margin);
+    last = Math.min(years.length - 1, last + margin);
+    for (const chart of charts) {
+      for (const line of chart.series) {
+        line.points = line.points.slice(first, last + 1);
+        if (line.before) line.before = line.before.slice(first, last + 1);
+      }
+    }
+    return years.slice(first, last + 1);
+  }
+
+  const chartCaption = (chart, years) => `${factionName(chart.faction, years[years.length - 1])} (${chart.faction.key}) · rating ${chart.rating}`;
+  const beforeNote = () => (edits.size ? ' (thin faint lines: before your edits)' : '');
+
+  function seriesMax(series) {
     let maxValue = 0;
-    for (const line of series) for (const list of [line.points, line.before || []]) for (const value of list) if (value !== null) maxValue = Math.max(maxValue, value);
-    maxValue = maxValue > 0 ? maxValue * 1.1 : 1;
+    for (const line of series) maxValue = Math.max(maxValue, peakOf(line.points), peakOf(line.before));
+    return maxValue;
+  }
+
+  function lineSwatch(style) {
+    return `<svg width="28" height="10" aria-hidden="true"><line x1="1" x2="27" y1="5" y2="5" stroke="${style.color}" stroke-width="3"${style.dash ? ` stroke-dasharray="${style.dash}"` : ''}/></svg>`;
+  }
+
+  function legendHtml(series) {
+    return series.map((line, index) => `<span class="ratx-legend-item" data-series="${index}" tabindex="0">${lineSwatch(line)}${esc(line.name)}</span>`).join('');
+  }
+
+  /** Dims every line but one, in every chart, while its legend entry or the line itself is pointed at. */
+  function highlightSeries(index) {
+    const view = $('view-history');
+    for (const element of view.querySelectorAll('#h-chart [data-series], #h-legend [data-series]')) {
+      element.classList.toggle('is-dim', index !== null && element.dataset.series !== index);
+    }
+  }
+
+  function chartSvg(years, series, peak, layout) {
+    const { width, height, left, right, top, bottom, font, ticks } = layout;
+    const maxValue = peak > 0 ? peak * 1.1 : 1;
     const x = (year) => left + ((year - years[0]) / Math.max(1, years[years.length - 1] - years[0])) * (right - left);
     const y = (value) => bottom - (value / maxValue) * (bottom - top);
     const parts = [];
     for (let i = 0; i <= 5; i++) {
       const value = (maxValue / 5) * i;
-      parts.push(`<line x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}" stroke="#333"/><text x="${left - 8}" y="${y(value) + 4}" text-anchor="end" font-size="12" fill="#888">${pct(value)}%</text>`);
+      parts.push(`<line x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}" stroke="#333"/><text x="${left - 8}" y="${y(value) + font / 3}" text-anchor="end" font-size="${font}" fill="#888">${pct(value)}%</text>`);
     }
     for (const era of eras()) {
       if (era >= years[0] && era <= years[years.length - 1]) {
         parts.push(`<line x1="${x(era)}" x2="${x(era)}" y1="${top}" y2="${bottom}" stroke="#262626"/>`);
       }
     }
-    const tickEvery = Math.max(1, Math.ceil(years.length / 9));
+    const tickEvery = Math.max(1, Math.ceil(years.length / ticks));
     years.forEach((year, index) => {
-      if (index % tickEvery === 0 || index === years.length - 1) parts.push(`<text x="${x(year)}" y="${bottom + 24}" text-anchor="middle" font-size="12" fill="#888">${year}</text>`);
+      const isLast = index === years.length - 1;
+      // The last label sits flush right so it is not clipped; skip the tick before it when the two would touch
+      const crowdsLast = !isLast && index % tickEvery === 0 && (years.length - 1 - index) < tickEvery / 2;
+      if ((index % tickEvery === 0 || isLast) && !crowdsLast) {
+        parts.push(`<text x="${x(year)}" y="${bottom + font * 2}" text-anchor="${isLast ? 'end' : 'middle'}" font-size="${font}" fill="#888">${year}</text>`);
+      }
     });
     const path = (points) => {
       let d = '';
@@ -1146,12 +1510,19 @@
       });
       return d;
     };
-    for (const line of series) {
-      if (line.before) parts.push(`<path d="${path(line.before)}" fill="none" stroke="${line.color}" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.7"/>`);
-      parts.push(`<path d="${path(line.points)}" fill="none" stroke="${line.color}" stroke-width="2.5" stroke-linejoin="round"/>`);
+    // Draw the first series last, so the commonest line sits on top
+    for (let index = series.length - 1; index >= 0; index--) {
+      const line = series[index];
+      const dash = line.dash ? ` stroke-dasharray="${line.dash}"` : '';
+      const title = `<title>${esc(line.name)}, peak ${pct(peakOf(line.points))}%</title>`;
+      parts.push(`<g data-series="${index}">`);
+      if (line.before) parts.push(`<path d="${path(line.before)}" fill="none" stroke="${line.color}" stroke-width="1.25" opacity="0.45"${dash}/>`);
+      parts.push(`<path d="${path(line.points)}" fill="none" stroke="transparent" stroke-width="10" pointer-events="stroke">${title}</path>`);
+      parts.push(`<path d="${path(line.points)}" fill="none" stroke="${line.color}" stroke-width="2.5" stroke-linejoin="round"${dash} pointer-events="none"/>`);
+      parts.push('</g>');
     }
-    const summary = series.map((line) => `${line.faction.key} peaks at ${pct(Math.max(0, ...line.points.filter((v) => v !== null)))}%`).join(', ');
-    $('h-chart').innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Line chart of chance per roll by year. ${esc(summary)}. Faint vertical lines mark era files.">${parts.join('')}</svg>`;
+    const summary = series.map((line) => `${line.shortName || line.name} peaks at ${pct(peakOf(line.points))}%`).join(', ');
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Line chart of chance per roll by year. ${esc(summary)}. Faint vertical lines mark era files.">${parts.join('')}</svg>`;
   }
 
   // ---------------------------------------------------------------- view: compare factions
@@ -1285,6 +1656,7 @@
       state.showCommands = event.target.checked;
       writeHash();
       if (picker.open) openFactionPicker('');
+      if (state.view === 'history') renderHistoryPicker();
     });
     $('f-lineage').addEventListener('click', (event) => {
       const link = event.target.closest('[data-lineage-goto]');
@@ -1375,6 +1747,36 @@
     });
 
     $('h-go').addEventListener('click', render);
+    $('h-add').addEventListener('click', addHistorySubject);
+    $('h-unit').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); addHistorySubject(); } });
+    // Picking a name from the list adds it straight away; typed text waits for Add or Enter
+    $('h-unit').addEventListener('input', (event) => { if (event.inputType !== 'insertText' && historySubject(event.target.value.trim())) addHistorySubject(); });
+    $('h-subjects').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-remove-subject]');
+      if (!button) return;
+      state.historySubjects.splice(Number(button.dataset.removeSubject), 1);
+      render();
+    });
+    for (const id of ['h-from', 'h-to']) $(id).addEventListener('change', render);
+    $('h-same-scale').addEventListener('change', (event) => { state.historySameScale = event.target.checked; render(); });
+    $('h-faction-filter').addEventListener('input', renderHistoryPicker);
+    $('h-clear').addEventListener('click', () => { state.historyFactions = []; render(); });
+    $('h-faction-groups').addEventListener('change', (event) => {
+      const box = event.target;
+      if (box.dataset.group) {
+        setGroupTicked(box.dataset.group, box.checked);
+      } else if (box.dataset.faction) {
+        const key = box.dataset.faction;
+        state.historyFactions = state.historyFactions.filter((picked) => picked !== key);
+        if (box.checked) state.historyFactions.push(key);
+      }
+      render();
+    });
+    const legendOrLine = (event) => event.target.closest('#h-legend [data-series], #h-chart [data-series]');
+    $('view-history').addEventListener('mouseover', (event) => { const item = legendOrLine(event); highlightSeries(item ? item.dataset.series : null); });
+    $('view-history').addEventListener('focusin', (event) => { const item = legendOrLine(event); highlightSeries(item ? item.dataset.series : null); });
+    $('view-history').addEventListener('mouseleave', () => highlightSeries(null));
+    $('view-history').addEventListener('focusout', () => highlightSeries(null));
     for (const id of ['c-factions', 'c-group', 'c-rating']) $(id).addEventListener('change', render);
     window.addEventListener('hashchange', () => { readHash(); state.year = clampYear(state.year); render(); });
   }
@@ -1394,10 +1796,11 @@
     $('f-year-range').value = state.year;
     $('h-from').value ||= Math.max(firstYear(), 2750);
     $('h-to').value ||= lastYear();
-    $('h-factions').value ||= 'FS, LA, DC, CC, FWL';
-    $('h-unit').value ||= 'Atlas AS7-D';
     $('c-factions').value ||= 'FS, LA, DC, CC, FWL';
-    $('h-unit-list').innerHTML = work.models.map((model) => `<option value="${esc(model.key)}"></option>`).join('');
+    buildChassisLabels();
+    // Chassis first, so typing "Timber Wolf" shows the all-variants line above the single models
+    $('h-unit-list').innerHTML = [...chassisByLabel.keys()].map((label) => `<option value="${esc(label)}"></option>`).join('')
+      + work.models.map((model) => `<option value="${esc(model.key)}"></option>`).join('');
     const buildFacts = [['Data built', inputs.generatedAt.slice(0, 10)],
       ['MegaMek', `${inputs.megamekVersion}${inputs.buildId ? ` (${inputs.buildId})` : ''}`],
       ['Years', `${firstYear()}–${lastYear()}`]];
