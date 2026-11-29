@@ -1517,7 +1517,8 @@
     // The weight classes ticked under RAT Generator options shrink the table, so a unit outside them never rolls
     const filteredOut = state.weights.length ? sameType.filter((subject) => subject.models.every((index) => !state.weights.includes(work.models[index].weightClass))) : [];
     if (filteredOut.length) {
-      notes.push(`${filteredOut.map((subject) => subject.label).join(', ')} never rolls here: RAT Generator options limit the table to ${state.weights.map((weightClass) => WEIGHT_CLASS[weightClass]).join(', ')}.`);
+      const verb = filteredOut.length === 1 ? 'rolls' : 'roll';
+      notes.push(`${filteredOut.map((subject) => subject.label).join(', ')} never ${verb} here: RAT Generator options limit the table to ${state.weights.map((weightClass) => WEIGHT_CLASS[weightClass]).join(', ')}.`);
     }
     setNote(notes.join(' '));
     const { from, to } = historyYears();
