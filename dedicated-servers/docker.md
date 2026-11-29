@@ -7,7 +7,9 @@ title: Docker Installation
 
 # Docker Installation
 
-**Note: The Dockerized versions of MegaMek have Sentry reporting ENABLED by default.**
+**Note: The official MegaMek Docker images have Sentry error reporting turned ON.** It sends crash
+reports to the MegaMek team. To turn it off, build your own image (see
+[Building Your Own Image](#building-your-own-image) below).
 
 These are basic instructions for getting a dedicated server up and running
 using a hosting provider. Does NOT require adjusting your own router or
@@ -118,66 +120,70 @@ This is just a final test to ensure Docker is up and running.
 
 ## Getting MegaMek
 
-This will be where we actually get the version of MegaMek from the Docker Hub. An account is not needed as we made
-these images public. You can pick a version, `latest` (development), or `milestone` to get the version you want.
+The MegaMek team publishes official images to the GitHub Container Registry. No account is needed, as the images
+are public. They work on both Intel/AMD (amd64) and Arm (arm64) servers.
 
 ```bash
 # step 3
-docker pull tapenvyus/megamek:milestone
+docker pull ghcr.io/megamek/megamek:latest
 ```
 
-This will pull the latest milestone version. Replace the text after the `:` with either the version number, latest,
-or milestone.
+This pulls the newest stable release. Replace the text after the `:` with the tag you want:
 
-## Creating and Running the Image
+| Tag | What you get |
+|-----|--------------|
+| `latest` or `core` | The newest Core (stable) release |
+| `experimental` | The newest Experimental release |
+| A version, such as `v0.51.01.15` | That exact release. Every release has its own tag |
 
-Once the version is pulled, to run the image,
+**Your server and your players must run the same MegaMek version.** For a long-running game, use a version tag
+so the server does not move to a new release before your players do. The list of tags is on the
+[package page](https://github.com/MegaMek/megamek-docker-image/pkgs/container/megamek).
+
+New images are built within a few hours of each MegaMek release. The current images are also rebuilt every week
+to pick up Java and Ubuntu security fixes.
+
+## Creating and Running the Container
+
+Once the image is pulled, start the server with:
 
 ```bash
-docker run -d --restart unless-stopped -p 2346:2346 --name megamek tapenvyus/megamek:milestone
+docker run -d --restart unless-stopped -p 2346:2346 -e JAVA_TOOL_OPTIONS=-Xmx768m --name megamek ghcr.io/megamek/megamek:latest
 ```
 
-This will take the newly downloaded image, start it up, set it to restart automatically upon system reboot, ensure
-the ports are open to the public, and give it an easy to use name for updates.
+This starts the server, restarts it by itself after a reboot, opens port 2346 to the public, and gives the
+container the name `megamek` so it is easy to update later.
 
-## Updating Images
+`-e JAVA_TOOL_OPTIONS=-Xmx768m` lets MegaMek use up to 768M of memory. Without it, Java only uses a quarter of
+the server's memory, which is 256M on a 1GB server. On a 2GB server, use `-Xmx1536m` instead.
 
-When using the `milestone` or `latest` tags for the images, this will make updating very easy. In
-5 commands you can update, stop, and restart the container and be ready to go in seconds.
+## Updating the Container
 
-These will pull the latest tagged version of the image, stop the existing and running container,
-remove the old container to be sure we have a clean slate, re-create and run the latest image,
-then clean up old data from the system.
+With the `latest`, `core` or `experimental` tags, updating takes 5 commands and a few seconds.
+
+These pull the newest image, stop the running container, remove it so you start clean, start a new one from the
+new image, then delete the old image to free up disk space.
 
 ```bash
-docker pull tapenvyus/megamek:milestone
+docker pull ghcr.io/megamek/megamek:latest
 docker stop megamek
 docker container rm megamek
-docker run -d --restart unless-stopped -p 2346:2346 --name megamek tapenvyus/megamek:milestone
-docker system prune --volumes -f
+docker run -d --restart unless-stopped -p 2346:2346 -e JAVA_TOOL_OPTIONS=-Xmx768m --name megamek ghcr.io/megamek/megamek:latest
+docker image prune -f
 ```
+
+If you use a version tag, put the new version in both the `docker pull` and the `docker run` lines.
 
 ## Custom User Data on Docker
 
-If you desire to include customs data with your Docker container, it's quite easy and requires a minor adjustment to the above two
-commands (initial start and updating images).
+To use your own maps, meks and other custom files, keep them in a folder on the server and add it to the
+`docker run` command (both when you first start the container and when you update it).
 
-First, create a folder to store your custom data then change
-
-```bash
-docker run -d --restart unless-stopped -p 2346:2346 --name megamek tapenvyus/megamek:milestone
-```
-
-to be
+Add `-v <path to userdata folder>:/app/userdata` to the command. So if you created a `customs` folder in your
+home folder, the command would be:
 
 ```bash
-docker run -d --restart unless-stopped -p 2346:2346 -v <path to userdata folder>:/app/userdata --name megamek tapenvyus/megamek:milestone
-```
-
-So if you're in your users home folder and created a `customs` directory to store maps, meks, etc. in, the above command would be:
-
-```bash
-docker run -d --restart unless-stopped -p 2346:2346 -v ~/customs:/app/userdata --name megamek tapenvyus/megamek:milestone
+docker run -d --restart unless-stopped -p 2346:2346 -e JAVA_TOOL_OPTIONS=-Xmx768m -v ~/customs:/app/userdata --name megamek ghcr.io/megamek/megamek:latest
 ```
 
 Congratulations! You have your own server setup now using the stock MegaMek
@@ -198,3 +204,18 @@ server should be back up and running. Log back in and re-run the status command
 to confirm.
 
 Happy Hunting MekWarrior!
+
+## Building Your Own Image
+
+The Dockerfile and build steps are in the
+[megamek-docker-image](https://github.com/MegaMek/megamek-docker-image) repository. Building your own lets you
+turn Sentry off:
+
+```bash
+git clone https://github.com/MegaMek/megamek-docker-image.git
+cd megamek-docker-image
+docker build --build-arg MM_VERSION=0.51.01.15 --build-arg SENTRY_ENABLED=false --tag megamek:0.51.01.15 .
+```
+
+Set `MM_VERSION` to the release you want, without the leading `v`. Then use `megamek:0.51.01.15` in place of
+`ghcr.io/megamek/megamek:latest` in the commands above.
