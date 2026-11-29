@@ -347,6 +347,38 @@ a.ratx-lineage-step:hover { text-decoration-color: var(--bt-yellow); }
 .ratx-checks .ratx-check { min-height: 32px; font-size: 14px; text-transform: capitalize; }
 .ratx-inline { flex-direction: row; align-items: center; gap: 10px; }
 .ratx .ratx-inline select { width: auto; }
+/* ---------- Custom factions ---------- */
+.ratx-link-button {
+  border: 0; background: none; padding: 0; cursor: pointer; font-size: 11px; color: var(--bt-yellow);
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.ratx-link-button:hover { color: var(--bt-yellow-strong); }
+.ratx-visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ratx-cf { display: flex; flex-direction: column; gap: 12px; }
+.ratx-cf[hidden] { display: none; }
+.ratx-cf-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ratx-cf .ratx-help { margin: 0 !important; }
+.ratx-cf-warning {
+  margin: 0 !important; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: #ffe3a8;
+  background: var(--bt-yellow-background-transparent); border-left: 3px solid var(--bt-yellow);
+}
+.ratx-cf-warning code, .ratx-cf code { font-family: ui-monospace, Menlo, Consolas, monospace; background: #333; color: var(--bt-yellow); padding: 1px 4px; }
+.ratx-cf-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.ratx-cf-list[hidden] { display: none; }
+.ratx-cf-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 8px 12px; background: rgba(0, 0, 0, 0.3); font-size: 13px; }
+.ratx-cf-list li > span:first-child { display: flex; flex-direction: column; gap: 2px; }
+.ratx-cf-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ratx-cf-load { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ratx-file-button { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; cursor: pointer; font-size: 13px; color: #fff; }
+.ratx-cf-load:focus-within .ratx-file-button { outline: 2px solid var(--primary-focus-color-highlight); outline-offset: 1px; }
+.ratx-cf-form { display: flex; flex-wrap: wrap; gap: 14px 16px; align-items: flex-end; }
+.ratx-cf-form .ratx-cf-year input { width: 110px; }
+.ratx-cf-checks { flex-direction: row; flex-wrap: wrap; gap: 4px 18px; min-height: 40px; align-items: center; }
+.ratx-cf-problems { flex: 1 1 100%; margin: 0 !important; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--damaged); }
+.ratx-cf-problems.is-ok { color: var(--success); }
+.ratx-cf-problems[hidden] { display: none; }
+.ratx-cf-buttons { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+
 .ratx-help { font-size: 13px; color: var(--text-color-tertiary); margin-top: 8px !important; line-height: 1.5; }
 .ratx-help code, .ratx-editor code { font-family: ui-monospace, Menlo, monospace; background: #333; color: var(--bt-yellow); padding: 1px 4px; }
 
