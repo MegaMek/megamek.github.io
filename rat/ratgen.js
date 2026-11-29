@@ -1268,48 +1268,6 @@
       eraIndex.clear();
     }
 
-    /**
-     * Adds a faction that is not in the data file, such as a player's custom faction, or replaces one added before.
-     * It takes the same shape as an entry of inputs.factions, with its era settings already filled in.
-     */
-    function addFaction(faction) {
-      factions.set(faction.key, { ...faction, aliasYears: [], activeYears: faction.activeYears });
-    }
-
-    const chassisByKey = new Map(chassis.map((record) => [record.key, record]));
-
-    /**
-     * Adds a unit that is not in the data file, such as a player's custom design, and returns its index. It takes the
-     * same fields as an entry of inputs.models. It joins the chassis its chassisKey names, or starts a new one. The
-     * loaded engines share each chassis's list of models, so the list is only added to once.
-     */
-    function addModel(fields) {
-      let chassisRecord = chassisByKey.get(fields.chassisKey);
-      if (!chassisRecord) {
-        chassisRecord = {
-          key: fields.chassisKey, name: fields.chassis, unitType: fields.unitType, omni: fields.omni, clan: fields.clan,
-          introYear: fields.introYear, models: [], index: chassis.length,
-        };
-        chassis.push(chassisRecord);
-        chassisByKey.set(chassisRecord.key, chassisRecord);
-      }
-      const index = models.length;
-      models.push({ ...fields, index, roleSet: new Set(fields.roles) });
-      if (!chassisRecord.models.includes(index)) chassisRecord.models.push(index);
-      return index;
-    }
-
-    /** Changes a unit added with addModel, such as its intro year or roles. Its chassis stays as it was. */
-    function updateModel(index, fields) {
-      Object.assign(models[index], fields, { index });
-      models[index].roleSet = new Set(models[index].roles);
-    }
-
-    /** Takes out a faction added with addFaction. Codes that name it should be cleared first. */
-    function removeFaction(key) {
-      factions.delete(key);
-    }
-
     /** Which faction code and era answered a lookup, for showing where a value comes from. */
     function explain(level, era, index, factionKey, year) {
       const faction = getFaction(factionKey);
@@ -1319,8 +1277,8 @@
 
     return {
       eras, models, chassis, factions, getFaction, isActiveInYear,
-      generateTable, findTable, setCode, getCodes, resetEdits, explain, addFaction, removeFaction, addModel, updateModel,
-      chassisByKey,
+      generateTable, findTable, setCode, getCodes, resetEdits, explain,
+      chassisByKey: new Map(chassis.map((record) => [record.key, record])),
     };
   }
 

@@ -768,6 +768,48 @@
     $('ratx-export-body').innerHTML = html.join('');
   }
 
+  // ---------------------------------------------------------------- additions to the engines
+  // ratgen.js is MegaMek's file (megamek/web/ratgen/ratgen.js): the nightly data job copies MegaMek's copy over the
+  // site's whenever they differ, so nothing may be added to it here. The engine hands out the lists it works from
+  // (factions, models, chassis, chassisByKey), so custom factions and units are added to those lists from this file.
+
+  /** Adds a faction the data file does not have, or replaces one added before. It is shaped like an inputs.factions entry. */
+  function engineAddFaction(engine, faction) {
+    engine.factions.set(faction.key, { ...faction, aliasYears: [], activeYears: faction.activeYears });
+  }
+
+  /** Takes out a faction added with engineAddFaction. Codes that name it should be cleared first. */
+  function engineRemoveFaction(engine, key) {
+    engine.factions.delete(key);
+  }
+
+  /**
+   * Adds a unit the data file does not have and returns its index. It takes the fields of an inputs.models entry. It
+   * joins the chassis its chassisKey names, or starts a new one. The two engines share each chassis's list of models,
+   * so the list is only added to once.
+   */
+  function engineAddModel(engine, fields) {
+    let chassisRecord = engine.chassisByKey.get(fields.chassisKey);
+    if (!chassisRecord) {
+      chassisRecord = {
+        key: fields.chassisKey, name: fields.chassis, unitType: fields.unitType, omni: fields.omni, clan: fields.clan,
+        introYear: fields.introYear, models: [], index: engine.chassis.length,
+      };
+      engine.chassis.push(chassisRecord);
+      engine.chassisByKey.set(chassisRecord.key, chassisRecord);
+    }
+    const index = engine.models.length;
+    engine.models.push({ ...fields, index, roleSet: new Set(fields.roles) });
+    if (!chassisRecord.models.includes(index)) chassisRecord.models.push(index);
+    return index;
+  }
+
+  /** Changes a unit added with engineAddModel, such as its roles. Its chassis stays as it was. */
+  function engineUpdateModel(engine, index, fields) {
+    Object.assign(engine.models[index], fields, { index });
+    engine.models[index].roleSet = new Set(engine.models[index].roles);
+  }
+
   // ---------------------------------------------------------------- custom factions (this tab only)
   // A player's own faction is a .yml file in data/universe/factions under their user files directory; MegaMek and
   // MekHQ both read it through Factions2. Here a custom faction is typed into a form or read from that file, used in
@@ -977,8 +1019,8 @@
     const existingIndex = inputs.factions.findIndex((entry) => entry.key === faction.key);
     if (existingIndex >= 0) inputs.factions[existingIndex] = faction; else inputs.factions.push(faction);
     factionByKey.set(faction.key, faction);
-    base.addFaction(faction);
-    work.addFaction(faction);
+    engineAddFaction(base, faction);
+    engineAddFaction(work, faction);
     customFactions.set(faction.key, { definition, fromFile });
     return [];
   }
@@ -993,8 +1035,8 @@
       edits.delete(editId);
     }
     for (const level of ['model', 'chassis']) state.extraRows[level] = state.extraRows[level].filter((row) => row !== key);
-    base.removeFaction(key);
-    work.removeFaction(key);
+    engineRemoveFaction(base, key);
+    engineRemoveFaction(work, key);
     factionByKey.delete(key);
     const index = inputs.factions.findIndex((entry) => entry.key === key);
     if (index >= 0) inputs.factions.splice(index, 1);
@@ -1353,8 +1395,8 @@
       roles: parsedUnitExtras.roles.slice(), excludedFactions: [], tons: 0, baseChassis: chassisName, unitTypeName: typeName,
       support: false, unitSubType: '', custom: true,
     };
-    const index = work.addModel(fields);
-    base.addModel(fields);
+    const index = engineAddModel(work, fields);
+    engineAddModel(base, fields);
     unitIndexByName.set(key, index);
     unitFiles.set(index, { modelIndex: index, custom: true, rows: parsedUnitExtras.rows.map((row) => ({ ...row })), roles: parsedUnitExtras.roles.slice() });
     customUnitSelected = index;
@@ -3259,8 +3301,8 @@
       if (!entry) return;
       if (input.id === 'cu-roles') {
         entry.roles = input.value.split(',').map((role) => role.trim().toLowerCase().replace(/\s+/g, '_')).filter(Boolean);
-        work.updateModel(entry.modelIndex, { roles: entry.roles.slice() });
-        base.updateModel(entry.modelIndex, { roles: entry.roles.slice() });
+        engineUpdateModel(work, entry.modelIndex, { roles: entry.roles.slice() });
+        engineUpdateModel(base, entry.modelIndex, { roles: entry.roles.slice() });
         redrawKeepingFocus();
         return;
       }
