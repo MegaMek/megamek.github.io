@@ -529,7 +529,9 @@
   function showFieldsForView() {
     for (const element of document.querySelectorAll('[data-views]')) element.hidden = !element.dataset.views.split(' ').includes(state.view);
     for (const tab of document.querySelectorAll('.ratx-tab')) tab.setAttribute('aria-pressed', String(tab.dataset.view === state.view));
-    for (const view of ['table', 'history', 'compare']) $(`view-${view}`).hidden = view !== state.view;
+    for (const view of ['table', 'history', 'compare', 'custom']) $(`view-${view}`).hidden = view !== state.view;
+    // The Custom data tab has its own boxes; the shared filters belong to the three look-up tabs
+    $('ratx-filters').hidden = state.view === 'custom';
   }
 
   function setNote(text) {
@@ -548,7 +550,7 @@
   function applyEdit(level, era, index, faction, value) {
     const code = value.trim();
     if (code && !CODE_PATTERN.test(code)) throw new Error(`"${code}" is not an availability code. Use a number such as 6, 7+, 5-, 4:3055 or !A:6!B:4.`);
-    suspendGamePreview();
+    suspendLayers();
     work.setCode(level, era, index, faction, code || null);
     const key = editKey(level, era, index, faction);
     const before = originalCode(level, era, index, faction);
@@ -678,6 +680,8 @@
   /** Puts the preview's chassis codes in, or takes them out, so the work engine matches the switch and the edits. */
   function syncGamePreview() {
     suspendGamePreview();
+    revertUnitFiles();
+    applyUnitFiles();
     if (!state.gamePreview) return;
     for (const [key, cell] of derivedChassisCodes()) {
       const prior = chassisCodeWithoutPreview(cell.era, cell.index, cell.faction);
@@ -762,6 +766,48 @@
     }
     html.push('<p class="ratx-help">On a canon unit the line replaces canon for the factions and years it names, and MegaMek logs a [UnitAvailability] line saying so. After pasting: File &rarr; Units &rarr; Rebuild Unit Cache, then restart MegaMek. Details: docs/Customization/RAT and Force Generator Stuff/custom-unit-availability.txt.</p>');
     $('ratx-export-body').innerHTML = html.join('');
+  }
+
+  // ---------------------------------------------------------------- additions to the engines
+  // ratgen.js is MegaMek's file (megamek/web/ratgen/ratgen.js): the nightly data job copies MegaMek's copy over the
+  // site's whenever they differ, so nothing may be added to it here. The engine hands out the lists it works from
+  // (factions, models, chassis, chassisByKey), so custom factions and units are added to those lists from this file.
+
+  /** Adds a faction the data file does not have, or replaces one added before. It is shaped like an inputs.factions entry. */
+  function engineAddFaction(engine, faction) {
+    engine.factions.set(faction.key, { ...faction, aliasYears: [], activeYears: faction.activeYears });
+  }
+
+  /** Takes out a faction added with engineAddFaction. Codes that name it should be cleared first. */
+  function engineRemoveFaction(engine, key) {
+    engine.factions.delete(key);
+  }
+
+  /**
+   * Adds a unit the data file does not have and returns its index. It takes the fields of an inputs.models entry. It
+   * joins the chassis its chassisKey names, or starts a new one. The two engines share each chassis's list of models,
+   * so the list is only added to once.
+   */
+  function engineAddModel(engine, fields) {
+    let chassisRecord = engine.chassisByKey.get(fields.chassisKey);
+    if (!chassisRecord) {
+      chassisRecord = {
+        key: fields.chassisKey, name: fields.chassis, unitType: fields.unitType, omni: fields.omni, clan: fields.clan,
+        introYear: fields.introYear, models: [], index: engine.chassis.length,
+      };
+      engine.chassis.push(chassisRecord);
+      engine.chassisByKey.set(chassisRecord.key, chassisRecord);
+    }
+    const index = engine.models.length;
+    engine.models.push({ ...fields, index, roleSet: new Set(fields.roles) });
+    if (!chassisRecord.models.includes(index)) chassisRecord.models.push(index);
+    return index;
+  }
+
+  /** Changes a unit added with engineAddModel, such as its roles. Its chassis stays as it was. */
+  function engineUpdateModel(engine, index, fields) {
+    Object.assign(engine.models[index], fields, { index });
+    engine.models[index].roleSet = new Set(engine.models[index].roles);
   }
 
   // ---------------------------------------------------------------- custom factions (this tab only)
@@ -973,23 +1019,24 @@
     const existingIndex = inputs.factions.findIndex((entry) => entry.key === faction.key);
     if (existingIndex >= 0) inputs.factions[existingIndex] = faction; else inputs.factions.push(faction);
     factionByKey.set(faction.key, faction);
-    base.addFaction(faction);
-    work.addFaction(faction);
+    engineAddFaction(base, faction);
+    engineAddFaction(work, faction);
     customFactions.set(faction.key, { definition, fromFile });
     return [];
   }
 
   /** Takes a custom faction out of this tab, with every test edit that names it. */
   function removeCustomFaction(key) {
-    suspendGamePreview();
+    suspendLayers();
+    for (const entry of unitFiles.values()) entry.rows = entry.rows.filter((row) => row.faction !== key);
     for (const [editId, edit] of [...edits]) {
       if (edit.faction !== key) continue;
       work.setCode(edit.level, edit.era, edit.index, edit.faction, null);
       edits.delete(editId);
     }
     for (const level of ['model', 'chassis']) state.extraRows[level] = state.extraRows[level].filter((row) => row !== key);
-    base.removeFaction(key);
-    work.removeFaction(key);
+    engineRemoveFaction(base, key);
+    engineRemoveFaction(work, key);
     factionByKey.delete(key);
     const index = inputs.factions.findIndex((entry) => entry.key === key);
     if (index >= 0) inputs.factions.splice(index, 1);
@@ -1061,12 +1108,521 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
+  // ---------------------------------------------------------------- custom data: unit files (this tab only)
+  // The Custom data tab holds availability the way a unit's own file holds it (megamek #8514): rows of faction, year
+  // range and code. The rows are applied to the work engine as MegaMek's UnitFileAvailabilityLoader applies them, so
+  // every table and chart shows what the game will do once the lines are in the file:
+  //   - a row covers each era file its years touch; where several rows of one faction land in one era, the one in
+  //     effect at the era's own year wins (the later row among those), else the one that starts earliest;
+  //   - a row that starts partway through an era keeps its start year, so the unit is held out until then;
+  //   - a canon unit's rows replace the model code AND the chassis code for the factions they name;
+  //   - a custom unit's rows set its model code, and set the chassis code only where no code exists for that faction
+  //     yet, the highest value winning among custom variants. Canon chassis ratings are never changed by it.
+  // The layers sit in this order: loaded data, test edits (era files), unit-file rows, then the game preview.
+
+  const unitFiles = new Map();       // modelIndex -> { modelIndex, custom, rows: [{ faction, from, to, code }], roles: [] }
+  const unitFileApplied = new Map(); // editKey -> { level, era, index, faction, code, prior, owner }
+  let customUnitSelected = null;     // the modelIndex open in the tab's editor
+  const hasChanges = () => edits.size > 0 || unitFileApplied.size > 0;
+  const AVAILABILITY_WORDS = ['none', 'very rare', 'rare', 'rare', 'uncommon', 'uncommon', 'typical', 'typical', 'common', 'common', 'ubiquitous'];
+
+  function currentCode(level, era, index, faction) {
+    const found = work.getCodes(level, era, index).find((entry) => entry.faction === faction);
+    return found ? found.code : null;
+  }
+
+  /** A code's parts: the code without a start year, that year if it has one, and its plain number. */
+  function splitUnitFileCode(code) {
+    const dated = /^(\d+[+-]?):(\d+)$/.exec(code);
+    if (dated) return { plain: dated[1], year: Number(dated[2]), availability: codeNumber(dated[1]) };
+    if (code.startsWith('!')) {
+      let highest = 0;
+      for (const match of code.matchAll(/:(\d+)/g)) highest = Math.max(highest, Number(match[1]));
+      return { plain: code, year: null, availability: highest };
+    }
+    return { plain: code, year: null, availability: codeNumber(code) ?? 0 };
+  }
+
+  /** What stops a row being used, as a sentence; empty when it is fine. */
+  function unitFileRowProblem(row) {
+    if (!row.faction) return 'Pick a faction.';
+    if (row.faction !== 'General' && !factionByKey.has(row.faction)) return `There is no faction with the code ${row.faction}.`;
+    if (!row.code) return 'Give it a number from 0 to 10.';
+    if (!CODE_PATTERN.test(row.code)) return `"${row.code}" is not an availability code. Use a number such as 6, or 7+, 5- or !A:6!B:4.`;
+    if (row.from && row.to && row.to < row.from) return `The years ${row.from} to ${row.to} run backwards.`;
+    return '';
+  }
+
+  /** Takes the unit-file rows back out of the work engine. */
+  function revertUnitFiles() {
+    for (const applied of unitFileApplied.values()) {
+      try { work.setCode(applied.level, applied.era, applied.index, applied.faction, applied.prior); } catch { /* its faction was removed */ }
+    }
+    unitFileApplied.clear();
+  }
+
+  /** Takes out everything layered over the test edits, so code can read or change the edits themselves. */
+  function suspendLayers() {
+    suspendGamePreview();
+    revertUnitFiles();
+  }
+
+  /** Puts every unit's rows into the work engine, era by era, as UnitFileAvailabilityLoader.loadEra does. */
+  function applyUnitFiles() {
+    const writes = new Map();
+    for (const era of eras()) {
+      const lastYearOfEra = eraLastYear(era);
+      const eraEnd = lastYearOfEra === null ? Infinity : lastYearOfEra;
+      for (const entry of unitFiles.values()) {
+        const model = work.models[entry.modelIndex];
+        const chassisRecord = work.chassisByKey.get(model.chassisKey);
+        const ratings = new Map();
+        for (const row of entry.rows) {
+          if (unitFileRowProblem(row)) continue;
+          const start = row.from || model.introYear;
+          const end = row.to || Infinity;
+          if (start > eraEnd || end < era) continue;
+          const parts = splitUnitFileCode(row.code);
+          const candidate = {
+            plain: parts.plain, availability: parts.availability, anchored: start <= era && end >= era,
+            startYear: Math.max(start, parts.year === null ? era : parts.year),
+          };
+          const existing = ratings.get(row.faction);
+          let beats = !existing;
+          if (existing && candidate.anchored !== existing.anchored) beats = candidate.anchored;
+          else if (existing) beats = candidate.anchored || candidate.startYear < existing.startYear;
+          if (beats) ratings.set(row.faction, candidate);
+        }
+        for (const [faction, rating] of ratings) {
+          const startsLater = rating.startYear > era && !rating.plain.startsWith('!');
+          const code = startsLater ? `${rating.plain}:${rating.startYear}` : rating.plain;
+          writes.set(editKey('model', era, entry.modelIndex, faction), { level: 'model', era, index: entry.modelIndex, faction, code, owner: entry.modelIndex });
+          const chassisCell = editKey('chassis', era, chassisRecord.index, faction);
+          if (entry.custom) {
+            // Canon wins: a faction that already has a chassis code keeps it. Among custom variants the highest wins.
+            if (currentCode('chassis', era, chassisRecord.index, faction) !== null) continue;
+            const pending = writes.get(chassisCell);
+            if (pending && pending.availability >= rating.availability) continue;
+          }
+          writes.set(chassisCell, { level: 'chassis', era, index: chassisRecord.index, faction, code, availability: rating.availability, owner: entry.modelIndex });
+        }
+      }
+    }
+    for (const [cell, write] of writes) {
+      const prior = currentCode(write.level, write.era, write.index, write.faction);
+      try { work.setCode(write.level, write.era, write.index, write.faction, write.code); } catch { continue; }
+      unitFileApplied.set(cell, { ...write, prior });
+    }
+  }
+
+  // ---- Unit-file text, out and in
+
+  /** The rows as availability entries: rows sharing a year range share a line, as "3067-3085 FS:7,LA:6". */
+  function unitFileEntries(entry) {
+    const byRange = new Map();
+    for (const row of entry.rows) {
+      if (unitFileRowProblem(row)) continue;
+      const range = row.from || row.to ? `${row.from || ''}-${row.to || ''} ` : '';
+      if (!byRange.has(range)) byRange.set(range, []);
+      byRange.get(range).push(unitFileCode(row.faction, row.code));
+    }
+    return [...byRange.entries()].map(([range, codes]) => `${range}${codes.join(',')}`);
+  }
+
+  const isMtfUnit = (model) => inputs.unitTypes[model.unitType] === 'Mek';
+
+  /** The lines to put in the unit's own file: availability: lines for a .mtf, blocks for a .blk. */
+  function unitFileText(entry) {
+    const model = work.models[entry.modelIndex];
+    const entries = unitFileEntries(entry);
+    const roles = entry.custom ? entry.roles : [];
+    if (isMtfUnit(model)) {
+      const lines = entries.map((line) => `availability:${line}`);
+      if (roles.length) lines.push(`missionroles:${roles.join(',')}`);
+      return lines.join('\n');
+    }
+    const blocks = [];
+    if (entries.length) blocks.push(`<availability>\n${entries.join('\n')}\n</availability>`);
+    if (roles.length) blocks.push(`<missionroles>\n${roles.join(',')}\n</missionroles>`);
+    return blocks.join('\n\n');
+  }
+
+  /** One availability entry from a unit file, as rows: "3067-3085 FS:7,LA:6" gives two. */
+  function parseAvailabilityEntry(line) {
+    const trimmed = line.trim();
+    if (!trimmed) return [];
+    let from = 0;
+    let to = 0;
+    let codes = trimmed;
+    const ranged = /^(\d{3,4})?\s*-\s*(\d{3,4})?[\s:]+(.+)$/.exec(trimmed);
+    if (ranged && (ranged[1] || ranged[2])) {
+      from = Number(ranged[1]) || 0;
+      to = Number(ranged[2]) || 0;
+      codes = ranged[3];
+    }
+    const rows = [];
+    for (const part of codes.split(',')) {
+      const text = part.trim();
+      const cut = text.search(/[:!]/);
+      if (cut <= 0) continue;
+      const faction = text.slice(0, cut);
+      rows.push({ faction, from, to, code: text[cut] === '!' ? text.slice(cut) : text.slice(cut + 1) });
+    }
+    return rows;
+  }
+
+  const BLK_UNIT_TYPES = {
+    tank: 'Tank', supporttank: 'Tank', largesupporttank: 'Tank', vtol: 'VTOL', supportvtol: 'VTOL', battlearmor: 'BattleArmor',
+    infantry: 'Infantry', protomek: 'ProtoMek', protomech: 'ProtoMek', aero: 'AeroSpaceFighter', aerospacefighter: 'AeroSpaceFighter',
+    convfighter: 'Conventional Fighter', fixedwingsupport: 'Conventional Fighter', smallcraft: 'Small Craft', dropship: 'Dropship',
+    jumpship: 'Jumpship', warship: 'Warship', spacestation: 'Space Station', gunemplacement: 'Gun Emplacement', mek: 'Mek',
+  };
+  const WATER_MOTIONS = new Set(['NAVAL', 'HYDROFOIL', 'SUBMARINE']);
+  const DEFAULT_MOTION = { Mek: 'BIPED', Tank: 'TRACKED', VTOL: 'VTOL', Naval: 'NAVAL', BattleArmor: 'INF_LEG', Infantry: 'INF_LEG', ProtoMek: 'BIPED' };
+
+  /** The weight class a tonnage gives, by unit type; {@code null} where tonnage does not decide it. */
+  function weightClassForTons(typeName, tons) {
+    if (!tons) return null;
+    const pick = (limits) => { let index = 0; while (index < limits.length && tons > limits[index]) index++; return index; };
+    if (typeName === 'Mek') return pick([19, 35, 55, 75, 100]);
+    if (typeName === 'Tank' || typeName === 'VTOL' || typeName === 'Naval') return 1 + pick([39, 59, 79, 100]);
+    if (typeName === 'AeroSpaceFighter' || typeName === 'Conventional Fighter') return 1 + pick([45, 70]);
+    return null;
+  }
+
+  /**
+   * Reads what the Force Generator needs from a unit file: its name, type, tonnage, intro year and tech base, plus
+   * any availability and mission roles already in it. A .blk is told from a .mtf by its tags.
+   */
+  function parseUnitFile(text) {
+    const unit = { chassis: '', model: '', typeName: 'Mek', tons: 0, introYear: 0, clan: false, omni: false, movementMode: null, rows: [], roles: [] };
+    const roleList = (value) => value.split(',').map((role) => role.trim().toLowerCase()).filter(Boolean);
+    if (/<\s*UnitType\s*>/i.test(text)) {
+      const tags = new Map();
+      for (const match of text.matchAll(/<\s*([A-Za-z_]+)\s*>([\s\S]*?)<\s*\/\s*\1\s*>/g)) tags.set(match[1].toLowerCase(), match[2].trim());
+      const tag = (name) => tags.get(name) || '';
+      unit.chassis = tag('name');
+      unit.model = tag('model');
+      const motion = tag('motion_type').toUpperCase().replace(/[^A-Z_]/g, '');
+      unit.typeName = BLK_UNIT_TYPES[tag('unittype').toLowerCase()] || 'Tank';
+      if (unit.typeName === 'Tank' && WATER_MOTIONS.has(motion)) unit.typeName = 'Naval';
+      unit.movementMode = motion || null;
+      unit.tons = Number(tag('tonnage')) || 0;
+      unit.introYear = Number(tag('year')) || 0;
+      unit.clan = /clan/i.test(tag('type'));
+      unit.omni = tag('omni') === '1' || /true/i.test(tag('omni'));
+      for (const line of tag('availability').split(/\r?\n/)) unit.rows.push(...parseAvailabilityEntry(line));
+      unit.roles = roleList(tag('missionroles'));
+      return unit;
+    }
+    for (const rawLine of text.split(/\r?\n/)) {
+      const field = /^([A-Za-z ]+):(.*)$/.exec(rawLine.trim());
+      if (!field) continue;
+      const name = field[1].trim().toLowerCase();
+      const value = field[2].trim();
+      if (name === 'chassis') unit.chassis = value;
+      else if (name === 'model') unit.model = value;
+      else if (name === 'mass') unit.tons = Number(value) || 0;
+      else if (name === 'era') unit.introYear = Number(value) || 0;
+      else if (name === 'techbase') unit.clan = /^clan|clan chassis/i.test(value);
+      else if (name === 'config') {
+        unit.omni = /omni/i.test(value);
+        if (/quad/i.test(value)) unit.movementMode = 'QUAD';
+        else if (/tripod/i.test(value)) unit.movementMode = 'TRIPOD';
+      } else if (name === 'availability') unit.rows.push(...parseAvailabilityEntry(value));
+      else if (name === 'missionroles') unit.roles = roleList(value);
+    }
+    return unit;
+  }
+
+  // ---- Adding and removing units
+
+  /** Fills the add-a-unit boxes from a parsed file, and keeps its rows and roles for when the unit is added. */
+  let parsedUnitExtras = { rows: [], roles: [], movementMode: null };
+  function fillCustomUnitForm(unit) {
+    $('cu-chassis').value = unit.chassis;
+    $('cu-model').value = unit.model;
+    const typeIndex = inputs.unitTypes.indexOf(unit.typeName);
+    $('cu-type').value = String(typeIndex >= 0 ? typeIndex : 0);
+    const weightClass = weightClassForTons(unit.typeName, unit.tons);
+    if (weightClass !== null) $('cu-weight').value = String(weightClass);
+    $('cu-year').value = unit.introYear || '';
+    $('cu-clan').checked = unit.clan;
+    $('cu-omni').checked = unit.omni;
+    parsedUnitExtras = { rows: unit.rows, roles: unit.roles, movementMode: unit.movementMode };
+  }
+
+  /** The chassis a custom unit joins: one with the same key, else one of the same name and type; {@code null} if new. */
+  function findChassisFor(chassisName, unitType, chassisKey) {
+    const exact = work.chassisByKey.get(chassisKey);
+    if (exact) return exact;
+    for (const record of work.chassis) if (record.name === chassisName && record.unitType === unitType) return record;
+    return null;
+  }
+
+  /** Adds the unit in the boxes to both engines. Returns its problems as sentences; empty on success. */
+  function addCustomUnit() {
+    const chassisName = $('cu-chassis').value.trim();
+    const modelName = $('cu-model').value.trim();
+    const unitType = Number($('cu-type').value);
+    const introYear = Number($('cu-year').value) || 0;
+    const key = `${chassisName} ${modelName}`.trim();
+    const problems = [];
+    if (!chassisName) problems.push('Give it a chassis name.');
+    if (!introYear) problems.push('Give it an intro year. The unit is only rolled from then on.');
+    if (unitIndexByName.has(key)) {
+      const existing = work.models[unitIndexByName.get(key)];
+      problems.push(existing.custom
+        ? `${key} is already in your list.`
+        : `${key} is a canon unit. Use "Change a canon unit" for it, or give yours its own model name.`);
+    }
+    if (problems.length) return problems;
+
+    const typeName = inputs.unitTypes[unitType];
+    const clan = $('cu-clan').checked;
+    const omni = $('cu-omni').checked;
+    const builtKey = `${chassisName}[${typeName}]${omni ? (clan ? 'ClanOmni' : 'ISOmni') : ''}`;
+    const chassisRecord = findChassisFor(chassisName, unitType, builtKey);
+    // A variant of an existing chassis borrows a sibling's figures for the role filters; a new design gets neutral ones
+    const sibling = chassisRecord && chassisRecord.models.length ? work.models[chassisRecord.models[0]] : null;
+    const figures = sibling || { speed: 4, walkMp: 4, longRange: 0, flak: 0, ammoRequirement: 0, incendiary: false, apWeapons: false, magClamp: false, mechanizedBA: false, networkMask: 0 };
+    const fields = {
+      key, chassis: chassisName, model: modelName, chassisKey: chassisRecord ? chassisRecord.key : builtKey, unitType, introYear,
+      weightClass: Number($('cu-weight').value), movementMode: parsedUnitExtras.movementMode || (sibling ? sibling.movementMode : (DEFAULT_MOTION[typeName] || 'NONE')),
+      networkMask: figures.networkMask, speed: figures.speed, walkMp: figures.walkMp, longRange: figures.longRange, flak: figures.flak,
+      ammoRequirement: figures.ammoRequirement, incendiary: figures.incendiary, apWeapons: figures.apWeapons, magClamp: figures.magClamp,
+      mechanizedBA: figures.mechanizedBA, omni: chassisRecord ? chassisRecord.omni : omni, clan, starLeague: false, mixedOrClanTech: clan,
+      roles: parsedUnitExtras.roles.slice(), excludedFactions: [], tons: 0, baseChassis: chassisName, unitTypeName: typeName,
+      support: false, unitSubType: '', custom: true,
+    };
+    const index = engineAddModel(work, fields);
+    engineAddModel(base, fields);
+    unitIndexByName.set(key, index);
+    unitFiles.set(index, { modelIndex: index, custom: true, rows: parsedUnitExtras.rows.map((row) => ({ ...row })), roles: parsedUnitExtras.roles.slice() });
+    customUnitSelected = index;
+    parsedUnitExtras = { rows: [], roles: [], movementMode: null };
+    refreshUnitDatalist();
+    return [];
+  }
+
+  /** Starts a list of rows for a canon unit, so its canon numbers can be replaced. */
+  function addCanonUnit(name) {
+    const index = unitIndexByName.get(name);
+    if (index === undefined) return [`No unit called "${name}". Pick one from the list; a whole chassis cannot be picked here.`];
+    if (!unitFiles.has(index)) unitFiles.set(index, { modelIndex: index, custom: Boolean(work.models[index].custom), rows: [], roles: [] });
+    customUnitSelected = index;
+    return [];
+  }
+
+  /** Takes a unit out of the list. A custom unit stays in the engine with no codes, so it never rolls. */
+  function removeUnitFile(index) {
+    const model = work.models[index];
+    unitFiles.delete(index);
+    if (model.custom) {
+      unitIndexByName.delete(model.key);
+      state.historySubjects = state.historySubjects.filter((name) => name !== model.key);
+      if (state.editing === index) state.editing = null;
+      refreshUnitDatalist();
+    }
+    if (customUnitSelected === index) customUnitSelected = unitFiles.size ? [...unitFiles.keys()][0] : null;
+  }
+
+  function refreshUnitDatalist() {
+    const customNames = [...unitFiles.values()].filter((entry) => entry.custom).map((entry) => work.models[entry.modelIndex].key);
+    $('h-unit-list').innerHTML = customNames.map((name) => `<option value="${esc(name)}"></option>`).join('')
+      + [...chassisByLabel.keys()].map((label) => `<option value="${esc(label)}"></option>`).join('')
+      + inputs.models.map((model) => `<option value="${esc(model.key)}"></option>`).join('');
+  }
+
+  // ---- The tab
+
+  /** The chance one roll gives this unit for a faction in a year, at the rating matching the one picked. */
+  function unitChanceFor(modelIndex, factionKey, year) {
+    const faction = factionByKey.get(factionKey);
+    const model = work.models[modelIndex];
+    if (!faction || !isActive(faction, year)) return null;
+    const selected = factionByKey.get(state.faction);
+    const rating = equivalentRating(faction, state.ratings[0], selected ? selected.ratingSystem : []);
+    const unitType = model.unitType === 18 ? 9 : model.unitType;
+    return { rating, chance: chances(work.findTable(tableParams(factionKey, rating, year, unitType))).units.get(modelIndex) || 0 };
+  }
+
+  function renderCustomUnitList() {
+    const rows = [...unitFiles.values()].map((entry) => {
+      const model = work.models[entry.modelIndex];
+      const usable = entry.rows.filter((row) => !unitFileRowProblem(row)).length;
+      const kind = entry.custom ? 'your unit' : 'canon unit, overridden';
+      return `<li class="${customUnitSelected === entry.modelIndex ? 'is-selected' : ''}"><span><strong>${esc(model.key)}</strong>`
+        + ` <span class="ratx-hint">${kind} · ${esc(inputs.unitTypes[model.unitType])} · ${usable} availability row${usable === 1 ? '' : 's'}</span></span>`
+        + `<span class="ratx-cf-actions"><button type="button" class="ratx-button-quiet" data-cu-select="${entry.modelIndex}">Edit</button>`
+        + `<button type="button" class="ratx-button-quiet" data-cu-remove="${entry.modelIndex}">Remove</button></span></li>`;
+    });
+    $('cu-list').innerHTML = rows.join('');
+    $('cu-list').hidden = rows.length === 0;
+  }
+
+  function renderCustomUnitEditor() {
+    const entry = customUnitSelected === null ? null : unitFiles.get(customUnitSelected);
+    if (!entry) {
+      $('cu-editor').innerHTML = unitFiles.size ? '' : '<p class="ratx-muted">No units yet. Add your own unit, or pick a canon unit to change.</p>';
+      return;
+    }
+    const model = work.models[entry.modelIndex];
+    const chassisRecord = work.chassisByKey.get(model.chassisKey);
+    const canonSiblings = chassisRecord.models.filter((index) => !work.models[index].custom).length;
+    let kindNote = `${model.key} is a canon unit. Each row replaces canon for that faction and those years, for this model and for the whole ${chassisRecord.name} chassis. Factions and years you do not list keep canon.`;
+    if (entry.custom && canonSiblings) kindNote = `${model.key} is your own variant of the canon ${chassisRecord.name}. Where a faction has its own ${chassisRecord.name} code in an era file, your number only decides how often a ${chassisRecord.name} is this variant. Where it has none of its own, even if it borrows a parent faction's, MegaMek takes your number for the whole chassis. Step 3 lists each place that happens.`;
+    else if (entry.custom) kindNote = `${model.key} is a new design. Your numbers decide how often it shows up at all. Several variants of it share the highest number you give, not the sum.`;
+
+    const rowHtml = entry.rows.map((row, rowIndex) => {
+      const problem = unitFileRowProblem(row);
+      const number = /^\d+$/.test(row.code) ? Number(row.code) : null;
+      const words = number !== null && number <= 10 ? AVAILABILITY_WORDS[number] : '';
+      const year = clampYear(Math.min(Math.max(state.year, row.from || model.introYear), row.to || lastYear()));
+      const result = problem || row.faction === 'General' ? null : unitChanceFor(entry.modelIndex, row.faction, year);
+      let effect = '';
+      if (problem) effect = `<span class="ratx-cu-problem">${esc(problem)}</span>`;
+      else if (row.faction === 'General') effect = '<span class="ratx-muted">every faction with no code of its own</span>';
+      else if (!result) effect = `<span class="ratx-muted">${esc(row.faction)} does not exist in ${year}</span>`;
+      else effect = `${year}, rating ${esc(result.rating)}: <strong>${pct(result.chance)}%</strong> per roll${result.chance > 0 ? ` <span class="ratx-muted">· 1 in ${Math.round(100 / result.chance)}</span>` : ''}`;
+      return `<tr><td><input data-row="${rowIndex}" data-field="faction" value="${esc(row.faction)}" list="f-faction-list" size="8" spellcheck="false" aria-label="Faction code" placeholder="e.g. FS"></td>`
+        + `<td><input data-row="${rowIndex}" data-field="from" type="number" value="${row.from || ''}" placeholder="${model.introYear}" aria-label="From year"></td>`
+        + `<td><input data-row="${rowIndex}" data-field="to" type="number" value="${row.to || ''}" placeholder="never stops" aria-label="To year"></td>`
+        + `<td><input data-row="${rowIndex}" data-field="code" value="${esc(row.code)}" size="5" spellcheck="false" aria-label="How common, 0 to 10" placeholder="6"> <span class="ratx-hint">${esc(words)}</span></td>`
+        + `<td class="ratx-cu-effect">${effect}</td>`
+        + `<td><button type="button" class="ratx-hsubject-remove" data-row-remove="${rowIndex}" aria-label="Remove this row">&times;</button></td></tr>`;
+    }).join('');
+    const head = `<tr><th scope="col">${tipLabel('Faction', 'The faction code, such as FS or CJF. IS, CLAN and Periphery cover whole regions; General covers everybody. A faction you name wins over its region.')}</th>`
+      + `<th scope="col">${tipLabel('From', 'The first year. Blank means from the unit\'s intro year.')}</th>`
+      + `<th scope="col">${tipLabel('To', 'The last year. Blank means it never stops.')}</th>`
+      + `<th scope="col">${tipLabel('How common', '0 to 10. Every 2 points doubles how often it shows up: 2 rare, 4 uncommon, 6 typical, 8 common, 10 ubiquitous. Use 6 if unsure. Codes such as 7+ or !A:6!B:4 work too.')}</th>`
+      + `<th scope="col">${tipLabel('What it gives', 'The chance one roll on that faction\'s table gives this unit, in the year set on the Roll table tab or the nearest year the row covers.')}</th><th></th></tr>`;
+    const rolesHtml = entry.custom
+      ? `<div class="ratx-field ratx-grow"><label for="cu-roles">Mission roles <span class="ratx-hint">· optional, comma between, e.g. fire_support, urban</span></label>`
+        + `<input id="cu-roles" value="${esc(entry.roles.join(', '))}" spellcheck="false" autocomplete="off"></div>`
+      : '';
+    $('cu-editor').innerHTML = `<h3 class="ratx-editor-sub">${esc(model.key)} <span class="ratx-hint">· ${entry.custom ? 'your unit' : 'canon unit, overridden'}</span></h3>`
+      + `<p class="ratx-help">${esc(kindNote)}</p>`
+      + `<div class="ratx-scroll"><table class="ratx-table ratx-cu-rows"><thead>${head}</thead><tbody>${rowHtml || '<tr><td colspan="6" class="ratx-muted">No rows yet. Add one for each faction that fields this unit.</td></tr>'}</tbody></table></div>`
+      + `<div class="ratx-cf-buttons"><button type="button" class="ratx-button-quiet" id="cu-row-add">+ Add a row</button>`
+      + `<button type="button" class="ratx-button-quiet" data-cu-goto="table">See it on the Roll table</button>`
+      + `<button type="button" class="ratx-button-quiet" data-cu-goto="history">See it across the years</button></div>${rolesHtml}`;
+  }
+
+  /** What a unit's rows do to its chassis beyond the model itself, one sentence per faction and run of eras. */
+  function unitFileChassisNotes(entry) {
+    const model = work.models[entry.modelIndex];
+    const chassisRecord = work.chassisByKey.get(model.chassisKey);
+    const notes = [];
+    const factionsSeen = new Set();
+    for (const applied of unitFileApplied.values()) {
+      if (applied.level === 'chassis' && applied.owner === entry.modelIndex) factionsSeen.add(applied.faction);
+    }
+    for (const faction of factionsSeen) {
+      let run = null;
+      const closeRun = () => {
+        if (!run) return;
+        const end = eraLastYear(run.lastEra);
+        const before = codeNumber(run.prior);
+        const after = codeNumber(run.code);
+        let effect = '';
+        if (before !== null && after !== null && before !== after) {
+          const factor = 2 ** ((after - before) / 2);
+          effect = factor > 1 ? ` That makes the whole ${chassisRecord.name} about ${factor.toFixed(1)}x as common.` : ` That makes the whole ${chassisRecord.name} about ${(1 / factor).toFixed(1)}x rarer.`;
+        }
+        const was = run.prior === null ? 'no code of its own there, so a code borrowed from a parent faction stops counting' : run.prior;
+        notes.push(`${faction} ${run.start}-${end === null ? 'on' : end}: sets the ${chassisRecord.name} chassis to ${run.code} (canon: ${was}).${effect}`);
+        run = null;
+      };
+      for (const era of eras()) {
+        const applied = unitFileApplied.get(editKey('chassis', era, chassisRecord.index, faction));
+        const changes = applied && applied.owner === entry.modelIndex && applied.prior !== applied.code;
+        if (!changes) { closeRun(); continue; }
+        if (run && run.code === applied.code && run.prior === applied.prior && nextEraAfter(run.lastEra) === era) { run.lastEra = era; continue; }
+        closeRun();
+        run = { start: era, lastEra: era, code: applied.code, prior: applied.prior };
+      }
+      closeRun();
+    }
+    return notes;
+  }
+
+  function renderCustomFiles() {
+    const html = [];
+    for (const entry of unitFiles.values()) {
+      const model = work.models[entry.modelIndex];
+      const text = unitFileText(entry);
+      const fileKind = isMtfUnit(model) ? '.mtf' : '.blk';
+      // A canon override always sets the chassis; a custom variant of a canon chassis does where canon has no code
+      const chassisOfUnit = work.chassisByKey.get(model.chassisKey);
+      const hasCanonSiblings = chassisOfUnit.models.some((index) => !work.models[index].custom);
+      const notes = !entry.custom || hasCanonSiblings ? unitFileChassisNotes(entry) : [];
+      html.push(`<div class="ratx-export-unit"><div class="ratx-export-head"><strong>${esc(model.key)}</strong>`
+        + ` <span class="ratx-hint">${text ? `add these lines to the unit's ${fileKind} file` : 'no usable rows yet'}</span>`
+        + (text ? `<button type="button" class="ratx-button-quiet" data-cu-copy="${entry.modelIndex}">Copy</button>` : '')
+        + '</div>'
+        + (text ? `<pre class="ratx-export-text" id="cu-text-${entry.modelIndex}">${esc(text)}</pre>` : '')
+        + (notes.length ? `<ul class="ratx-export-warn">${notes.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>` : '')
+        + '</div>');
+    }
+    if (unitFiles.size === 0) html.push('<p class="ratx-muted">Nothing yet. Units you add in step 2 show their file lines here.</p>');
+    else html.push('<p class="ratx-help">After changing a unit file: in MegaMek choose File &rarr; Units &rarr; Rebuild Unit Cache, then restart. A custom unit\'s file goes in your user files directory. MegaMek logs a [UnitAvailability] line for each canon unit a file overrides.</p>');
+
+    if (customFactions.size) {
+      html.push('<div class="ratx-export-unit"><div class="ratx-export-head"><strong>Faction files</strong>'
+        + ' <span class="ratx-hint">save each as data/universe/factions/CODE.yml in your user files directory</span></div><div class="ratx-cf-actions">'
+        + [...customFactions.keys()].map((key) => `<button type="button" class="ratx-button-quiet" data-cf-download="${esc(key)}">Download ${esc(key)}.yml</button>`).join('')
+        + '</div></div>');
+    }
+
+    const eraEdits = [...edits.values()];
+    html.push('<div class="ratx-export-unit"><div class="ratx-export-head"><strong>Era file changes</strong>'
+      + ' <span class="ratx-hint">for developers: changes to the canon data itself, in data/forcegenerator in mm-data</span>'
+      + (eraEdits.length ? '<button type="button" class="ratx-button-quiet" id="cu-era-copy">Copy</button>' : '') + '</div>'
+      + (eraEdits.length
+        ? `<pre class="ratx-export-text" id="cu-era-text">${esc(eraEdits.map(editLabel).join('\n'))}</pre>`
+        : '<p class="ratx-muted">None. To change canon data in the era files, open a unit\'s <strong>Test</strong> editor on the Roll table tab; its changes are listed here.</p>')
+      + '</div>');
+    $('cu-files').innerHTML = html.join('');
+  }
+
+  function renderCustom() {
+    $('ratx-title').textContent = 'Custom data';
+    setNote('');
+    renderCustomFactions();
+    renderCustomUnitList();
+    renderCustomUnitEditor();
+    renderCustomFiles();
+  }
+
+  /** The slim bar that says custom data is changing the numbers on the other tabs. */
+  function refreshCustomNote() {
+    const unitCount = unitFiles.size;
+    const factionCount = customFactions.size;
+    const note = $('ratx-custom-note');
+    note.hidden = (unitCount === 0 && factionCount === 0) || state.view === 'custom';
+    if (note.hidden) return;
+    const parts = [];
+    if (unitCount) parts.push(`${unitCount} unit${unitCount === 1 ? '' : 's'}`);
+    if (factionCount) parts.push(`${factionCount} faction${factionCount === 1 ? '' : 's'}`);
+    note.innerHTML = `<span>Your custom data is in use: ${parts.join(' and ')}. The numbers on this page include it.</span>`
+      + ' <button type="button" class="ratx-link-button" data-goto-custom>Open Custom data</button>';
+  }
+
+  /** Opens the Custom data tab, scrolled to one of its panels. */
+  function openCustomTab(panelId) {
+    state.view = 'custom';
+    render();
+    const panel = $(panelId);
+    if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   // ---------------------------------------------------------------- view: roll table
   function renderTable() {
     const faction = factionByKey.get(state.faction);
     $('ratx-title').textContent = faction ? `${factionName(faction, state.year)} · ${state.year} · ${inputs.unitTypes[state.unitType]}` : 'Pick a faction';
     if (!faction) { $('t-body').innerHTML = ''; return; }
-    const showBefore = edits.size > 0;
+    const showBefore = hasChanges();
     const after = state.ratings.map((rating) => chances(work.findTable(tableParams(state.faction, rating, state.year))));
     const before = showBefore ? state.ratings.map((rating) => chances(base.findTable(tableParams(state.faction, rating, state.year)))) : null;
 
@@ -1160,7 +1716,9 @@
           <span class="ratx-muted">(${state.year - 5})</span></td><td></td><td></td><td></td>${cells}<td class="ratx-num ratx-muted">${oneIn}</td><td></td></tr>`;
       }
       const model = work.models[row.id];
-      const nameHtml = `<a class="ratx-link" href="${esc(mekbayUrl(model, 'General'))}" target="_blank" rel="noopener" title="Open ${esc(model.key)} in MekBay">${esc(model.chassis)}</a>`;
+      const nameHtml = model.custom
+        ? `${esc(model.chassis)} <span class="ratx-custom-tag">yours</span>`
+        : `<a class="ratx-link" href="${esc(mekbayUrl(model, 'General'))}" target="_blank" rel="noopener" title="Open ${esc(model.key)} in MekBay">${esc(model.chassis)}</a>`;
       const editingClass = state.editing === row.id ? ' is-editing' : '';
       return `<tr class="${editingClass}"><td class="ratx-num ratx-muted">${rank + 1}</td>
         <td><span class="ratx-unit-name">${nameHtml}</span> <span class="ratx-muted">${esc(model.model)}</span></td>
@@ -1211,7 +1769,8 @@
       `<a class="ratx-button-quiet" href="${esc(mekbayUrl(model, 'General'))}" target="_blank" rel="noopener">Stats in MekBay</a>`,
       `<a class="ratx-button-quiet" href="${esc(mekbayUrl(model, 'Factions'))}" target="_blank" rel="noopener">Availability in MekBay</a>`,
     ];
-    $('e-links').innerHTML = links.join('');
+    const unitFileLink = `<button type="button" class="ratx-button-quiet" data-unit-file-for="${modelIndex}">Set it in the unit file instead</button>`;
+    $('e-links').innerHTML = (model.custom ? '' : links.join('')) + unitFileLink;
     $('e-model-key').textContent = `· ${model.key}`;
     $('e-chassis-key').textContent = `· ${chassisRecord.name} (shared by ${chassisRecord.models.length} model${chassisRecord.models.length === 1 ? '' : 's'})`;
 
@@ -1341,6 +1900,15 @@
     'cf-ratings': 'Its own rating scale, lowest first, such as F, D, C, B, A. Blank uses the parent\'s scale. One value pins it at that level of the parent\'s scale.',
     'cf-minor': 'Marks it as a minor power, like the other small states.',
     'cf-playable': 'Lets a MekHQ campaign be started as this faction.',
+    // Custom data: units
+    'cu-chassis': 'The design\'s name. Use a canon chassis name, such as Atlas, to make your own variant of it; a new name starts a new design.',
+    'cu-model': 'The variant\'s own name, such as GRM-1A. Chassis and model together must not match a canon unit.',
+    'cu-type': 'Which table it rolls on. A Mek uses a .mtf file; everything else uses a .blk.',
+    'cu-weight': 'Its weight class. Filled from the tonnage when the file gives it. The weight class filter and the faction\'s weight mix use it.',
+    'cu-year': 'The year it enters service. It is not rolled before then, and rows with no From year start here.',
+    'cu-clan': 'Built with Clan technology. Factions limit how much Clan tech they field at each rating.',
+    'cu-omni': 'An OmniMek or other Omni unit. Factions limit how many Omnis they field at each rating.',
+    'cu-canon': 'A unit MegaMek already has. Your rows replace its canon numbers for the factions and years you list.',
   };
 
   /** Where a field's "?" goes: its label, a group's legend, a details' summary, or the label wrapped round it. */
@@ -1671,9 +2239,12 @@
         const value = rowsByFaction.get(faction).get(e) || '';
         const edited = edits.has(editKey(level, e, index, faction));
         // A chassis cell the game preview set is shown but locked: it follows the model edit, not the person
-        const previewed = level === 'chassis' && previewApplied.has(editKey(level, e, index, faction));
+        const fromUnitFile = unitFileApplied.has(editKey(level, e, index, faction));
+        const previewed = fromUnitFile || (level === 'chassis' && previewApplied.has(editKey(level, e, index, faction)));
         const column = e === era ? ' is-current' : (e === next ? ' is-next' : '');
-        const lock = previewed ? ' readonly title="Set by the game preview from your model edit. Untick the preview to edit this cell."' : '';
+        let lock = '';
+        if (fromUnitFile) lock = ' readonly title="Set by a unit file row on the Custom data tab. Change it there."';
+        else if (previewed) lock = ' readonly title="Set by the game preview from your model edit. Untick the preview to edit this cell."';
         return `<td class="${edited ? 'is-edited' : ''}${previewed ? ' is-previewed' : ''}${column}"><input value="${esc(value)}" size="4"${lock} data-level="${level}" data-era="${e}" data-index="${index}" data-faction="${esc(faction)}" aria-label="${esc(`${level} code for ${faction} in ${e}`)}"></td>`;
       }).join('');
       return `<tr${highlight}><th scope="row">${esc(faction)}</th>${cells}</tr>`;
@@ -1970,7 +2541,7 @@
     const everyFaction = []; // every ticked faction's line, never-rolling ones included, for the average
     for (const { faction, rating } of factions) {
       const points = factionPoints(work, faction.key, rating, years, unitType, subject.models)[0];
-      const before = edits.size ? factionPoints(base, faction.key, rating, years, unitType, subject.models)[0] : null;
+      const before = hasChanges() ? factionPoints(base, faction.key, rating, years, unitType, subject.models)[0] : null;
       everyFaction.push({ series: [{ ...seriesStyle(0), name: subject.label, shortName: subject.label, points, before }] });
       if (peakOf(points) === 0 && peakOf(before) === 0) { missing.push(faction); continue; }
       const name = `${factionName(faction, lastYearShown)} (${faction.key}) · rating ${rating}`;
@@ -2034,7 +2605,7 @@
       const points = byVariant
         ? variantOrder.map((modelIndex) => entry.raw[subjects[0].models.indexOf(modelIndex)])
         : subjectLines(work, entry.faction.key, entry.rating, years, subjects, unitType, null);
-      const before = edits.size ? subjectLines(base, entry.faction.key, entry.rating, years, subjects, unitType, variantOrder) : null;
+      const before = hasChanges() ? subjectLines(base, entry.faction.key, entry.rating, years, subjects, unitType, variantOrder) : null;
       const series = points.map((list, index) => ({
         ...seriesStyle(index), name: lineNames[index], shortName: lineNames[index], points: list, before: before ? before[index] : null,
       }));
@@ -2186,7 +2757,7 @@
 
   const chartCaption = (chart, years) => `${factionName(chart.faction, years[years.length - 1])} (${chart.faction.key}) · rating ${chart.rating}`
     + (GENERAL_FACTIONS.has(chart.faction.key) ? ' · general fallback table' : '');
-  const beforeNote = () => (edits.size ? ' (thin faint lines: before your edits)' : '');
+  const beforeNote = () => (hasChanges() ? ' (thin faint lines: before your changes)' : '');
 
   function seriesMax(series) {
     let maxValue = 0;
@@ -2467,6 +3038,8 @@
       if (state.view === 'table') renderTable();
       if (state.view === 'history') renderHistory();
       if (state.view === 'compare') renderCompare();
+      if (state.view === 'custom') renderCustom();
+      refreshCustomNote();
       $('ratx-status').textContent = '';
     } catch (error) {
       $('ratx-status').textContent = `Something went wrong: ${error.message}`;
@@ -2652,17 +3225,152 @@
       renderCustomFactions();
       render();
     };
-    const setCustomFactionPanel = (open) => {
-      $('cf-panel').hidden = !open;
-      $('cf-open').setAttribute('aria-expanded', String(open));
-      if (open) { renderCustomFactions(); $('cf-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+    $('cf-open').addEventListener('click', () => openCustomTab('cf-panel'));
+    for (const button of document.querySelectorAll('[data-cf-open]')) button.addEventListener('click', () => openCustomTab('cf-panel'));
+    // Custom data tab
+    const showCustomUnitMessage = (lines, isProblem) => {
+      $('cu-problems').hidden = lines.length === 0;
+      $('cu-problems').classList.toggle('is-ok', !isProblem);
+      $('cu-problems').innerHTML = lines.map((line) => `<span>${esc(line)}</span>`).join('');
     };
-    $('cf-open').addEventListener('click', () => setCustomFactionPanel($('cf-panel').hidden));
-    // The Unit across years view hides the Faction field, so its own Factions panel carries a second way in
-    for (const button of document.querySelectorAll('[data-cf-open]')) {
-      button.addEventListener('click', () => setCustomFactionPanel($('cf-panel').hidden));
-    }
-    $('cf-close').addEventListener('click', () => setCustomFactionPanel(false));
+    /** Redraws after the browser has moved focus, then puts focus back on the same box of the rows table. */
+    const redrawKeepingFocus = () => setTimeout(() => {
+      const focused = document.activeElement;
+      const spot = focused && focused.dataset ? { row: focused.dataset.row, field: focused.dataset.field, id: focused.id } : null;
+      render();
+      if (!spot) return;
+      const again = spot.row !== undefined
+        ? $('cu-editor').querySelector(`[data-row="${spot.row}"][data-field="${spot.field}"]`)
+        : (spot.id ? $(spot.id) : null);
+      if (again) again.focus({ preventScroll: true });
+    }, 0);
+    const readUnitFileText = (text) => {
+      const unit = parseUnitFile(text);
+      fillCustomUnitForm(unit);
+      const found = [];
+      if (unit.rows.length) found.push(`${unit.rows.length} availability row${unit.rows.length === 1 ? '' : 's'}`);
+      if (unit.roles.length) found.push('mission roles');
+      showCustomUnitMessage(unit.chassis
+        ? [`Read ${`${unit.chassis} ${unit.model}`.trim()}${found.length ? `, with its ${found.join(' and ')}` : ''}. Check the boxes, then add it.`]
+        : ['Could not find a chassis name in that text. Fill in the boxes by hand.'], !unit.chassis);
+    };
+    $('cu-file').addEventListener('change', async (event) => {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      const text = await file.text();
+      $('cu-paste').value = text;
+      readUnitFileText(text);
+    });
+    $('cu-paste').addEventListener('input', (event) => { if (event.target.value.trim()) readUnitFileText(event.target.value); });
+    $('cu-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const problems = addCustomUnit();
+      if (problems.length) { showCustomUnitMessage(problems, true); return; }
+      $('cu-form').reset();
+      $('cu-paste').value = '';
+      showCustomUnitMessage(['Added. Give it a row for each faction that fields it.'], false);
+      render();
+      $('cu-editor').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    $('cu-clear').addEventListener('click', () => {
+      $('cu-form').reset();
+      $('cu-paste').value = '';
+      parsedUnitExtras = { rows: [], roles: [], movementMode: null };
+      showCustomUnitMessage([], false);
+    });
+    const addCanonFromBox = () => {
+      const problems = addCanonUnit($('cu-canon').value.trim());
+      if (problems.length) { setNote(problems[0]); return; }
+      $('cu-canon').value = '';
+      render();
+      $('cu-editor').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+    $('cu-canon-add').addEventListener('click', addCanonFromBox);
+    $('cu-canon').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); addCanonFromBox(); } });
+    $('cu-list').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-cu-select], [data-cu-remove]');
+      if (!button) return;
+      if (button.dataset.cuSelect) customUnitSelected = Number(button.dataset.cuSelect);
+      else removeUnitFile(Number(button.dataset.cuRemove));
+      render();
+    });
+    $('cu-editor').addEventListener('change', (event) => {
+      const entry = unitFiles.get(customUnitSelected);
+      const input = event.target;
+      if (!entry) return;
+      if (input.id === 'cu-roles') {
+        entry.roles = input.value.split(',').map((role) => role.trim().toLowerCase().replace(/\s+/g, '_')).filter(Boolean);
+        engineUpdateModel(work, entry.modelIndex, { roles: entry.roles.slice() });
+        engineUpdateModel(base, entry.modelIndex, { roles: entry.roles.slice() });
+        redrawKeepingFocus();
+        return;
+      }
+      const row = entry.rows[Number(input.dataset.row)];
+      if (!row) return;
+      const typed = input.value.trim();
+      if (input.dataset.field === 'faction') row.faction = typed === 'General' ? 'General' : (parseFactionInput(typed) || typed);
+      else if (input.dataset.field === 'code') row.code = typed;
+      else row[input.dataset.field] = Number(typed) || 0;
+      redrawKeepingFocus();
+    });
+    $('cu-editor').addEventListener('click', (event) => {
+      const entry = unitFiles.get(customUnitSelected);
+      if (!entry) return;
+      const model = work.models[entry.modelIndex];
+      if (event.target.closest('#cu-row-add')) {
+        entry.rows.push({ faction: '', from: 0, to: 0, code: '6' });
+        render();
+        const newest = $('cu-editor').querySelector(`[data-row="${entry.rows.length - 1}"][data-field="faction"]`);
+        if (newest) newest.focus();
+        return;
+      }
+      const removeButton = event.target.closest('[data-row-remove]');
+      if (removeButton) { entry.rows.splice(Number(removeButton.dataset.rowRemove), 1); render(); return; }
+      const gotoButton = event.target.closest('[data-cu-goto]');
+      if (!gotoButton) return;
+      // Look at this unit on another tab, for the factions its rows name
+      const rowFactions = [];
+      for (const row of entry.rows) {
+        if (!unitFileRowProblem(row) && row.faction !== 'General' && !rowFactions.includes(row.faction)) rowFactions.push(row.faction);
+      }
+      state.unitType = model.unitType === 18 ? 9 : model.unitType;
+      if (gotoButton.dataset.cuGoto === 'table') {
+        if (rowFactions.length) state.faction = rowFactions[0];
+        state.query = model.model || model.chassis;
+        state.showAll = true;
+        state.view = 'table';
+      } else {
+        state.historySubjects = [model.key];
+        if (rowFactions.length) state.historyFactions = rowFactions;
+        state.view = 'history';
+      }
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    $('cu-files').addEventListener('click', async (event) => {
+      const copy = async (button, text) => {
+        try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; }
+        catch { $('ratx-status').textContent = 'Could not reach the clipboard. Select the text and copy it by hand.'; }
+      };
+      const copyButton = event.target.closest('[data-cu-copy]');
+      if (copyButton) { await copy(copyButton, $(`cu-text-${copyButton.dataset.cuCopy}`).textContent); return; }
+      if (event.target.closest('#cu-era-copy')) { await copy(event.target.closest('#cu-era-copy'), $('cu-era-text').textContent); return; }
+      const factionButton = event.target.closest('[data-cf-download]');
+      if (factionButton) {
+        const entry = customFactions.get(factionButton.dataset.cfDownload);
+        if (entry.fromFile) downloadText(entry.fromFile.fileName, entry.fromFile.text);
+        else downloadText(`${factionButton.dataset.cfDownload}.yml`, factionYaml(entry.definition));
+      }
+    });
+    $('ratx-custom-note').addEventListener('click', (event) => { if (event.target.closest('[data-goto-custom]')) openCustomTab('cu-panel'); });
+    $('e-links').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-unit-file-for]');
+      if (!button) return;
+      addCanonUnit(work.models[Number(button.dataset.unitFileFor)].key);
+      openCustomTab('cu-panel');
+    });
+
     $('cf-file').addEventListener('change', async (event) => {
       const file = event.target.files[0];
       event.target.value = ''; // so loading the same file again still fires
@@ -2703,11 +3411,11 @@
         render();
       }
     });
-    $('ratx-edits-reset').addEventListener('click', () => { previewApplied.clear(); edits.clear(); work.resetEdits(); render(); });
+    $('ratx-edits-reset').addEventListener('click', () => { previewApplied.clear(); unitFileApplied.clear(); edits.clear(); work.resetEdits(); render(); });
     $('ratx-edits-list').addEventListener('click', (event) => {
       const button = event.target.closest('[data-undo]');
       if (!button) return;
-      suspendGamePreview();
+      suspendLayers();
       const edit = edits.get(button.dataset.undo);
       work.setCode(edit.level, edit.era, edit.index, edit.faction, edit.before || null);
       edits.delete(button.dataset.undo);
@@ -2799,8 +3507,9 @@
     $('c-factions').value ||= 'FS, LA, DC, CC, FWL';
     buildChassisLabels();
     // Chassis first, so typing "Timber Wolf" shows the all-variants line above the single models
-    $('h-unit-list').innerHTML = [...chassisByLabel.keys()].map((label) => `<option value="${esc(label)}"></option>`).join('')
-      + work.models.map((model) => `<option value="${esc(model.key)}"></option>`).join('');
+    refreshUnitDatalist();
+    $('cu-type').innerHTML = inputs.unitTypes.map((name, index) => `<option value="${index}">${esc(name)}</option>`).join('');
+    $('cu-weight').innerHTML = WEIGHT_CLASS.slice(0, 6).map((name, index) => `<option value="${index}"${index === 2 ? ' selected' : ''}>${esc(name)}</option>`).join('');
     const buildFacts = [['Data built', inputs.generatedAt.slice(0, 10)],
       ['MegaMek', `${inputs.megamekVersion}${inputs.buildId ? ` (${inputs.buildId})` : ''}`],
       ['Years', `${firstYear()}–${lastYear()}`]];

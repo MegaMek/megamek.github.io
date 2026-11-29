@@ -1268,19 +1268,6 @@
       eraIndex.clear();
     }
 
-    /**
-     * Adds a faction that is not in the data file, such as a player's custom faction, or replaces one added before.
-     * It takes the same shape as an entry of inputs.factions, with its era settings already filled in.
-     */
-    function addFaction(faction) {
-      factions.set(faction.key, { ...faction, aliasYears: [], activeYears: faction.activeYears });
-    }
-
-    /** Takes out a faction added with addFaction. Codes that name it should be cleared first. */
-    function removeFaction(key) {
-      factions.delete(key);
-    }
-
     /** Which faction code and era answered a lookup, for showing where a value comes from. */
     function explain(level, era, index, factionKey, year) {
       const faction = getFaction(factionKey);
@@ -1290,7 +1277,7 @@
 
     return {
       eras, models, chassis, factions, getFaction, isActiveInYear,
-      generateTable, findTable, setCode, getCodes, resetEdits, explain, addFaction, removeFaction,
+      generateTable, findTable, setCode, getCodes, resetEdits, explain,
       chassisByKey: new Map(chassis.map((record) => [record.key, record])),
     };
   }
