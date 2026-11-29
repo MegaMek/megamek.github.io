@@ -73,6 +73,12 @@ List will be updated as servers are added, removed, and updated.
 |houseofmors2.megamek.games   |2346|0.50.03|768M - Companies    |Mors2657|
 {: .table .table-sm .table-striped .server-table}
 
+## Saved Games
+
+Type `/save` in chat to save a game on the server, and `/load` to pick it up later. The Lynx X servers
+(megamek.lynxx-it.de) also put those saves online, one folder per port, so you can download a copy:
+[megamek.lynxx-it.de/backup](https://megamek.lynxx-it.de/backup/).
+
 ## Scheduled Server Restarts
 
 Some of the servers have scheduled restarts of the MegaMek client to prevent memory corruption issues as well as to
