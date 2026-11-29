@@ -391,14 +391,14 @@
       if (rows.length === 0) continue;
       blocks.push(`<h3 class="ratx-editor-sub">${words.title} <span class="ratx-hint">${rows.length}</span></h3><div class="ratx-scroll ux-scroll-short"><table class="ratx-table"><thead><tr>`
         + `<th scope="col">When</th><th scope="col">Name</th><th scope="col">${esc(words.verb[0].toUpperCase() + words.verb.slice(1))}</th></tr></thead><tbody>`
-        + rows.map((item) => `<tr class="${inYear(item.start, item.end, year) ? 'is-editing' : ''}"><td>${esc(datesText(item.start, item.end))}</td><td>${esc(item.name)}</td>`
+        + rows.map((item) => `<tr class="${happeningIn(item.factions, item.start, item.end, year) ? 'is-editing' : ''}"><td>${esc(datesText(item.start, item.end))}</td><td>${esc(item.name)}</td>`
           + `<td>${item.factions.filter((other) => other !== key).map((other) => link(other, year)).join(', ') || '<span class="ratx-muted">no other faction: an internal one</span>'}</td></tr>`).join('')
         + '</tbody></table></div>');
     }
     const hosts = contained.filter((item) => item.contained === key);
     const guests = contained.filter((item) => item.host === key);
     if (hosts.length || guests.length) {
-      const line = (item, other, words) => `<li class="${inYear(item.start, item.end, year) ? 'ux-now' : ''}">${words} ${link(other, year)}, ${esc(datesText(item.start, item.end))}`
+      const line = (item, other, words) => `<li class="${happeningIn([item.host, item.contained], item.start, item.end, year) ? 'ux-now' : ''}">${words} ${link(other, year)}, ${esc(datesText(item.start, item.end))}`
         + `${item.fraction ? `, taking ${esc(item.fraction)} of its border` : ''}${asList(item.opponents).length ? `, fighting only ${asList(item.opponents).map((code) => link(code, year)).join(', ')}` : ''}</li>`;
       blocks.push('<h3 class="ratx-editor-sub">Inside another faction\'s borders</h3><ul class="ux-plain">'
         + hosts.map((item) => line(item, item.host, 'Sits inside')).join('') + guests.map((item) => line(item, item.contained, 'Hosts')).join('') + '</ul>');
@@ -583,14 +583,33 @@
   const nameOfCode = (key, year) => (entryByKey.has(key) ? nameIn(entryByKey.get(key), year) : key);
 
   /** What to call an entry: its own name, or its factions when it has none. */
-  function entryTitle(entry, year) {
+  function entryTitle(entry, year, onlyThisYear = false) {
     if (entry.kind === 'contained') return `${nameOfCode(entry.raw.contained, year)} inside ${nameOfCode(entry.raw.host, year)}`;
     if (entry.name) return entry.name;
-    const codes = [...new Set(entry.parties.flatMap((party) => party.factions))];
+    // An unnamed entry is called by its factions; on a card for one year, by the ones taking part that year
+    const parties = onlyThisYear ? entry.parties.filter((party) => partyHappening(party, year)) : entry.parties;
+    const everyCode = [...new Set(parties.flatMap((party) => party.factions))];
+    const codes = onlyThisYear ? presentIn(everyCode, year) : everyCode;
     return codes.map((code) => nameOfCode(code, year)).join(entry.kind === 'wars' ? ' vs ' : ' and ');
   }
 
-  const entryInYear = (entry, year) => entry.parties.some((party) => inYear(party.start, party.end, year));
+  /** The factions of a group that exist in a year. A code with no file is taken to exist, since nothing says otherwise. */
+  function presentIn(factions, year) {
+    return factions.filter((key) => !entryByKey.has(key) || existsIn(entryByKey.get(key), year));
+  }
+
+  /**
+   * Whether a group of factions is really at war, allied or rivals in a year: its dates cover the year and its
+   * factions exist then. Two must exist for it to mean anything between factions; one is enough for an internal war.
+   * The files give some entries no dates, which would otherwise show an alliance between factions not yet founded.
+   */
+  function happeningIn(factions, start, end, year) {
+    if (!inYear(start, end, year)) return false;
+    return presentIn(factions, year).length >= Math.min(2, factions.length);
+  }
+
+  const partyHappening = (party, year) => happeningIn(party.factions, party.start, party.end, year);
+  const entryInYear = (entry, year) => entry.parties.some((party) => partyHappening(party, year));
 
   /** Whether an entry passes the kind boxes and the faction filter. */
   function entryShown(entry, year) {
@@ -615,20 +634,22 @@
   };
 
   /** One party as words: who, and its own dates when they differ from the entry's. */
-  function partyHtml(entry, party, year) {
+  function partyHtml(entry, party, year, onlyThisYear) {
     const joiner = entry.kind === 'wars' ? '<span class="uw-versus">vs</span>' : '<span class="uw-versus">and</span>';
     const ownDates = party.start !== entry.start || party.end !== entry.end;
-    return `<div class="uw-party${inYear(party.start, party.end, year) ? '' : ' is-off'}">${party.factions.map((key) => factionChip(key, year)).join(joiner)}`
+    const factions = onlyThisYear ? presentIn(party.factions, year) : party.factions;
+    return `<div class="uw-party${partyHappening(party, year) ? '' : ' is-off'}">${factions.map((key) => factionChip(key, year)).join(joiner)}`
       + `${ownDates && entry.parties.length > 1 ? ` <span class="ratx-hint">${esc(datesText(party.start, party.end))}</span>` : ''}</div>`;
   }
 
   function entryCardHtml(entry, year, selectedId) {
-    let who = entry.parties.map((party) => partyHtml(entry, party, year)).join('');
+    // A card is about the chosen year: only the groups in effect then, and only the factions that exist then
+    let who = entry.parties.filter((party) => partyHappening(party, year)).map((party) => partyHtml(entry, party, year, true)).join('');
     if (entry.kind === 'contained') {
       who = `<div class="uw-party">${factionChip(entry.raw.contained, year)}<span class="uw-versus">inside</span>${factionChip(entry.raw.host, year)}</div>`;
     }
     return `<li class="uw-card is-${entry.kind}${entry.id === selectedId ? ' is-current' : ''}"><button type="button" class="uw-card-head" data-war="${esc(entry.id)}">`
-      + `<span class="uw-kind">${esc(TIMELINE_KINDS[entry.kind].one)}</span><strong>${esc(entryTitle(entry, year))}</strong>`
+      + `<span class="uw-kind">${esc(TIMELINE_KINDS[entry.kind].one)}</span><strong>${esc(entryTitle(entry, year, true))}</strong>`
       + `<span class="ratx-hint">${esc(datesText(entry.start, entry.end))}</span></button>${who}</li>`;
   }
 
@@ -639,16 +660,17 @@
     $('uw-year-list').innerHTML = active.map((entry) => entryCardHtml(entry, year, selectedId)).join('')
       || '<li class="ratx-muted">Nothing in the data is in effect this year with these filters.</li>';
     // Rivalries and neutral factions: listed, since most have no dates to put on a timeline
-    const rivals = diplomacy.filter((item) => item.kind === 'rivalries' && inYear(item.start, item.end, year));
+    const rivals = diplomacy.filter((item) => item.kind === 'rivalries' && happeningIn(item.factions, item.start, item.end, year));
     const rivalHtml = rivals.length
       ? `<details class="uw-more"><summary>Rivalries in effect <span class="ratx-hint">${rivals.length}</span></summary><ul class="ux-plain">`
         + rivals.map((item) => `<li>${item.factions.map((key) => link(key, year)).join(' and ')}${item.start || item.end ? ` <span class="ratx-hint">${esc(datesText(item.start, item.end))}</span>` : ''}</li>`).join('')
         + '</ul></details>'
       : '';
-    const neutralHtml = neutrals.length
-      ? `<details class="uw-more"><summary>Neutral factions <span class="ratx-hint">${neutrals.length}</span></summary><ul class="ux-plain">`
-        + neutrals.map((item) => {
-          const exceptions = [...new Set(item.exceptions.flat())];
+    const neutralNow = neutrals.filter((item) => presentIn([item.faction], year).length === 1);
+    const neutralHtml = neutralNow.length
+      ? `<details class="uw-more"><summary>Neutral factions <span class="ratx-hint">${neutralNow.length}</span></summary><ul class="ux-plain">`
+        + neutralNow.map((item) => {
+          const exceptions = presentIn([...new Set(item.exceptions.flat())], year);
           return `<li>${link(item.faction, year)} is treated as neutral${exceptions.length ? `, except towards ${exceptions.map((code) => link(code, year)).join(', ')}` : ''}.</li>`;
         }).join('') + '</ul></details>'
       : '';
@@ -684,7 +706,8 @@
     const rows = Object.entries(entry.raw).map(([key, value]) => `<tr><th scope="row"><code>${esc(key)}</code></th><td class="ux-value">${valueHtml(value)}</td>`
       + `<td class="ux-note">${ENTRY_KEY_NOTES[key] ? esc(ENTRY_KEY_NOTES[key]) : '<span class="ratx-muted">No note for this key yet. Its value is shown as the file has it.</span>'}</td></tr>`).join('');
     const fileLink = MM_DATA_FILE + entry.file.split('/').map(encodeURIComponent).join('/');
-    let who = entry.parties.map((party) => partyHtml(entry, party, year)).join('');
+    // The details are about the whole entry, so every group is listed; ones not in effect this year are greyed
+    let who = entry.parties.map((party) => partyHtml(entry, party, year, false)).join('');
     if (entry.kind === 'contained') {
       who = `<div class="uw-party">${factionChip(entry.raw.contained, year)}<span class="uw-versus">inside</span>${factionChip(entry.raw.host, year)}</div>`;
     }

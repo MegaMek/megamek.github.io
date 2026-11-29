@@ -223,13 +223,14 @@ scripts:
     <div class="ratx-panel ratx-hpicker">
       <div class="ratx-hpicker-head">
         <span class="ratx-label" id="h-factions-label">Factions <span class="ratx-hint" id="h-picked-count"></span></span>
+        <label for="h-faction-filter" class="ratx-label ratx-inline-label">Filter</label>
         <input id="h-faction-filter" type="search" autocomplete="off" spellcheck="false" placeholder="Filter by name or code" aria-label="Filter the faction list">
         <button type="button" class="ratx-button-quiet" id="h-all" title="Tick every faction that exists between From and To, in every group">All factions</button>
         <button type="button" class="ratx-button-quiet" id="h-clear">Clear all</button>
         <button type="button" class="ratx-link-button" data-cf-open aria-controls="cf-panel">+ Custom faction</button>
       </div>
       <p class="ratx-hint">Lists the factions active between From and To. Click a group to open it; tick its box to tick all of it.</p>
-      <div id="h-faction-groups" class="ratx-hpicker-groups"></div>
+      <div id="h-faction-groups" class="ratx-hpicker-groups" data-tips-by-heading></div>
     </div>
     <div class="ratx-panel">
       <div class="ratx-hchart-head">
@@ -368,6 +369,7 @@ scripts:
             <input type="file" id="cu-file" accept=".mtf,.blk,text/plain" class="ratx-visually-hidden">
             <span class="ratx-hint">or paste it here</span>
           </div>
+          <label for="cu-paste" class="ratx-label">Unit file text</label>
           <textarea id="cu-paste" rows="4" spellcheck="false" placeholder="Paste the whole unit file here" aria-label="Unit file text"></textarea>
           <form class="ratx-cf-form" id="cu-form" novalidate>
             <div class="ratx-field ratx-grow">
