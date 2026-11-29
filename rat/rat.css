@@ -226,6 +226,54 @@
 .ratx-chart svg { width: 100%; height: auto; display: block; }
 .ratx-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; margin-top: 8px; color: var(--text-color-secondary); }
 .ratx-swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+
+/* Unit across years: legend entries and lines highlight together; one small chart per faction */
+.ratx-legend-item { display: inline-flex; align-items: center; gap: 6px; cursor: default; transition: opacity 0.15s ease; }
+.ratx-legend-item.is-dim { opacity: 0.35; }
+.ratx-chart g[data-series] { transition: opacity 0.15s ease; }
+.ratx-chart g[data-series].is-dim { opacity: 0.1; }
+.ratx-chart-caption, .ratx-small-chart figcaption {
+  font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-size: 13px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-color-secondary); margin-bottom: 4px !important;
+}
+.ratx-chart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 18px 20px; }
+.ratx-small-chart { margin: 0; padding: 10px 10px 4px; border: 1px solid #333; background: rgba(0, 0, 0, 0.2); min-width: 0; }
+#h-missing { margin-top: 10px !important; }
+.ratx-hchart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: 8px; }
+.ratx-hchart-head[hidden], .ratx-hchart-head [hidden] { display: none; }
+.ratx-hchart-head > div, .ratx-hchart-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.ratx-hstyle { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-color-secondary); text-transform: uppercase; letter-spacing: 0.06em; }
+.ratx .ratx-hstyle select { width: auto; min-height: 32px; font-size: 13px; text-transform: none; }
+.ratx-small-chart figcaption .ratx-hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+/* Unit across years: picks and the faction checkboxes */
+.ratx-hunit-row { display: flex; gap: 8px; }
+.ratx-hunit-row input { flex: 1 1 auto; min-width: 0; }
+.ratx-hsubjects { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.ratx-hsubjects:empty { display: none; }
+.ratx-hsubject { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; font-size: 13px; background: var(--background-color-light); border: 1px solid var(--border-color); }
+.ratx-swatch-line { display: inline-flex; }
+.ratx-hsubject-remove { border: 0; background: transparent; color: var(--text-color-secondary); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.ratx-hsubject-remove:hover { color: var(--damaged); }
+.ratx-hpicker { display: flex; flex-direction: column; gap: 10px; }
+.ratx-hpicker-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ratx-hpicker-head input { flex: 0 1 280px; }
+.ratx-hpicker-groups { display: flex; flex-direction: column; gap: 8px; max-height: 480px; overflow-y: auto; padding-right: 4px; }
+.ratx-group.ratx-hgroup { padding: 0; }
+.ratx-hgroup > summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 14px; cursor: pointer; list-style: none;
+  font-size: 12px; font-weight: 700; color: var(--text-color-secondary); text-transform: uppercase; letter-spacing: 0.08em;
+}
+.ratx-hgroup > summary::-webkit-details-marker { display: none; }
+.ratx-hgroup > summary::before { content: '\25B8'; color: var(--bt-yellow); font-size: 14px; transition: transform 0.15s ease; }
+.ratx-hgroup[open] > summary::before { transform: rotate(90deg); }
+.ratx-hgroup > summary:hover { background: var(--background-highlight); }
+.ratx-hgroup > summary .ratx-check { display: inline-flex; font-size: 12px; }
+.ratx-hgroup > summary .ratx-hint { text-transform: none; letter-spacing: 0; }
+.ratx-hgroup-picked { color: var(--bt-yellow); font-weight: 400; letter-spacing: 0.02em; text-transform: none; }
+.ratx-hgroup > .ratx-checks { padding: 4px 14px 10px; }
+.ratx-hpicker-groups .ratx-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 0 12px; }
+.ratx-hpicker-groups .ratx-checks .ratx-check { min-height: 28px; font-size: 13px; text-transform: none; }
 .ratx-heat { border-collapse: separate; border-spacing: 3px; padding: 8px 12px 12px; }
 .ratx-heat thead th { background: transparent; border-bottom: 0; }
 .ratx-heat td { border-bottom: 0; text-align: center; }
@@ -258,6 +306,24 @@
 .ratx-edits-text strong { color: var(--bt-yellow); font-family: 'Roboto Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; }
 .ratx-edits-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .ratx-edits-list { flex: 1 1 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.ratx-preview-check { flex: 1 1 100%; font-size: 13px; color: #ffe3a8; }
+.ratx-preview-check .ratx-hint { color: #d9c08a; }
+.ratx-export { flex: 1 1 100%; display: flex; flex-direction: column; gap: 12px; background: rgba(0, 0, 0, 0.35); padding: 12px 14px; }
+.ratx-export[hidden] { display: none; }
+.ratx-export .ratx-help { margin: 0 !important; color: #d9c08a; }
+.ratx-export-unit { display: flex; flex-direction: column; gap: 6px; }
+.ratx-export-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: #fff; }
+.ratx-export-head .ratx-button-quiet { margin-left: auto; }
+.ratx-export-text {
+  margin: 0; padding: 10px 12px; background: #111; border: 1px solid var(--border-color); color: var(--bt-yellow);
+  font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; white-space: pre-wrap; overflow-x: auto; user-select: all;
+}
+.ratx-export-warn, .ratx-export-other { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.45; }
+.ratx-export-warn li { color: #ffb38a; }
+.ratx-export-other li { color: var(--text-color-secondary); }
+.ratx .ratx-grid td.is-previewed input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  color: #ffb38a; background-color: rgba(255, 140, 66, 0.12); font-style: italic; cursor: not-allowed;
+}
 .ratx-edits-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: rgba(0, 0, 0, 0.35); padding: 6px 10px; }
 
 /* ---------- RAT Generator options ---------- */

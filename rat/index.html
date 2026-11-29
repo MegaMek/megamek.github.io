@@ -37,9 +37,17 @@ scripts:
     <div class="ratx-edits-actions">
       <button type="button" class="ratx-button-quiet" id="ratx-edits-show">Show changes</button>
       <button type="button" class="ratx-button-quiet" id="ratx-edits-copy">Copy as list</button>
+      <button type="button" class="ratx-button-quiet" id="ratx-export-show" aria-expanded="false" aria-controls="ratx-export">Export to unit files</button>
       <button type="button" class="ratx-button" id="ratx-edits-reset">Reset all</button>
     </div>
+    <label class="ratx-check ratx-preview-check" title="A unit-file line on a canon unit also sets its chassis code for the factions it names. Tick this to make every number on the page show that, as MegaMek will load it.">
+      <input type="checkbox" id="ratx-game-preview"> Preview as the game loads the exported unit files <span class="ratx-hint" id="ratx-preview-count"></span>
+    </label>
     <ul class="ratx-edits-list" id="ratx-edits-list" hidden></ul>
+    <section class="ratx-export" id="ratx-export" aria-label="Export to unit files" hidden>
+      <p class="ratx-help">Each model you changed, as lines to paste into its unit file. Year ranges follow the era files, so the game reads the same codes you tested.</p>
+      <div id="ratx-export-body"></div>
+    </section>
   </div>
 
   <!-- Shared filters -->
@@ -78,7 +86,7 @@ scripts:
 
     <p class="ratx-lineage" id="f-lineage" data-views="table history" aria-live="polite"></p>
 
-    <details class="ratx-ratgen" id="f-ratgen">
+    <details class="ratx-ratgen" id="f-ratgen" open>
       <summary>RAT Generator options <span class="ratx-hint" id="f-ratgen-summary"></span></summary>
       <div class="ratx-ratgen-grid">
         <fieldset class="ratx-group" id="f-weights-box">
@@ -171,13 +179,13 @@ scripts:
   <section id="view-history" class="ratx-view" aria-label="Unit across years" hidden>
     <div class="ratx-panel ratx-filters">
       <div class="ratx-field ratx-grow">
-        <label for="h-unit">Unit</label>
-        <input id="h-unit" list="h-unit-list" autocomplete="off" placeholder="e.g. Atlas AS7-D">
+        <label for="h-unit">Units or chassis <span class="ratx-hint">· up to 5; a chassis counts all its variants together</span></label>
+        <div class="ratx-hunit-row">
+          <input id="h-unit" list="h-unit-list" autocomplete="off" placeholder="e.g. Atlas AS7-D, or Mad Cat (Timber Wolf) (all variants)">
+          <button type="button" class="ratx-button-quiet" id="h-add">Add</button>
+        </div>
         <datalist id="h-unit-list"></datalist>
-      </div>
-      <div class="ratx-field ratx-grow">
-        <label for="h-factions">Factions (codes, up to 6)</label>
-        <input id="h-factions" placeholder="FS, LA, DC, CC, FWL">
+        <div id="h-subjects" class="ratx-hsubjects" aria-live="polite"></div>
       </div>
       <div class="ratx-field">
         <label for="h-from">From</label>
@@ -192,10 +200,36 @@ scripts:
         <button type="button" class="ratx-button" id="h-go">Draw chart</button>
       </div>
     </div>
+    <div class="ratx-panel ratx-hpicker">
+      <div class="ratx-hpicker-head">
+        <span class="ratx-label">Factions <span class="ratx-hint" id="h-picked-count"></span></span>
+        <input id="h-faction-filter" type="search" autocomplete="off" spellcheck="false" placeholder="Filter by name or code" aria-label="Filter the faction list">
+        <button type="button" class="ratx-button-quiet" id="h-clear">Clear all</button>
+      </div>
+      <p class="ratx-hint">Lists the factions active between From and To. Click a group to open it; tick its box to tick all of it.</p>
+      <div id="h-faction-groups" class="ratx-hpicker-groups"></div>
+    </div>
     <div class="ratx-panel">
-      <h2 id="h-heading">Chance per roll by year</h2>
+      <div class="ratx-hchart-head">
+        <h2 id="h-heading">Chance per roll by year</h2>
+        <label class="ratx-inline ratx-check-small ratx-hstyle" id="h-style-box" hidden title="Lines: each variant on its own. Stacked: the variants piled up, so the top edge is the whole chassis. Stacked share: the pile stretched to 100%, so each band is that variant's share of the chassis.">
+          Chart
+          <select id="h-style">
+            <option value="lines">Lines</option>
+            <option value="stacked">Stacked</option>
+            <option value="share">Stacked share (%)</option>
+          </select>
+        </label>
+        <label class="ratx-check ratx-check-small" id="h-combine-box" hidden title="One chart instead of one per faction. Each line is the average chance across the ticked factions; a faction that never rolls it counts as zero.">
+          <input type="checkbox" id="h-combine"> Combine into one chart
+        </label>
+        <label class="ratx-check ratx-check-small" id="h-same-scale-box" hidden title="Off: each chart fits its own lines, so small ones stay readable. On: every chart shares one scale, so heights compare across factions.">
+          <input type="checkbox" id="h-same-scale"> Same scale on every chart
+        </label>
+      </div>
       <div id="h-chart" class="ratx-chart"></div>
       <div id="h-legend" class="ratx-legend"></div>
+      <p id="h-missing" class="ratx-hint" hidden></p>
     </div>
   </section>
 
