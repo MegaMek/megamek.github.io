@@ -1,6 +1,6 @@
 {% comment %} Sub-menu shown at the top of every page under /dedicated-servers/. {% endcomment %}
 <nav class="nav nav-pills mb-4" aria-label="Dedicated server pages">
-  {% assign server_pages = "Public Servers|,Installation|install.html,Docker|docker.html,Update|update.html,Custom Data|custom.html,Stress Tests|stress-tests.html" | split: "," %}
+  {% assign server_pages = "Public Servers|,Installation|install.html,Docker|docker.html,Update|update.html,Custom Data|custom.html" | split: "," %}
   {% for server_page in server_pages %}
   {% assign parts = server_page | split: "|" %}
   {% assign target = "/dedicated-servers/" | append: parts[1] %}
