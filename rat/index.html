@@ -23,11 +23,14 @@ scripts:
       <button type="button" class="ratx-tab" data-view="table" aria-pressed="true">Roll table</button>
       <button type="button" class="ratx-tab" data-view="history" aria-pressed="false">Unit across years</button>
       <button type="button" class="ratx-tab" data-view="compare" aria-pressed="false">Compare factions</button>
+      <button type="button" class="ratx-tab" data-view="custom" aria-pressed="false">Custom data</button>
       <a class="ratx-tab" href="/forcegen/" style="text-decoration:none">Force Generator</a>
     </nav>
   </header>
 
   <p class="ratx-status" id="ratx-status" role="status">Loading data…</p>
+
+  <p class="ratx-custom-note" id="ratx-custom-note" hidden></p>
 
   <div class="ratx-edits" id="ratx-edits" hidden>
     <div class="ratx-edits-text">
@@ -141,66 +144,6 @@ scripts:
     </details>
   </section>
 
-  <!-- Custom factions: made here or read from the player's own .yml, kept in this tab only -->
-  <section class="ratx-panel ratx-cf" id="cf-panel" aria-label="Custom factions" hidden>
-    <div class="ratx-cf-head">
-      <h2>Custom factions</h2>
-      <button type="button" class="ratx-button-quiet" id="cf-close">Close</button>
-    </div>
-    <p class="ratx-help">Try availability for a faction of your own. It lives in this browser tab only and is gone when you reload. A file you load is read here in your browser and never uploaded.</p>
-    <p class="ratx-cf-warning"><strong>MegaMek and MekHQ only know your faction if its file is installed.</strong> Save it as <code>data/universe/factions/CODE.yml</code> inside your user files directory (MegaMek: Client Settings, User Files Directory), and restart. The code you use here must match the file's <code>key:</code> line exactly, or MegaMek ignores your unit-file lines.</p>
-    <ul class="ratx-cf-list" id="cf-list" hidden></ul>
-    <div class="ratx-cf-load">
-      <label class="ratx-button-quiet ratx-file-button" for="cf-file">Load my faction's .yml</label>
-      <input type="file" id="cf-file" accept=".yml,.yaml,text/yaml" class="ratx-visually-hidden">
-      <span class="ratx-hint">or fill in a new one below</span>
-    </div>
-    <form class="ratx-cf-form" id="cf-form" novalidate>
-      <div class="ratx-field">
-        <label for="cf-key">Code <span class="ratx-hint">· the file's key</span></label>
-        <input id="cf-key" autocomplete="off" spellcheck="false" placeholder="e.g. HBH">
-      </div>
-      <div class="ratx-field ratx-grow">
-        <label for="cf-name">Name</label>
-        <input id="cf-name" autocomplete="off" placeholder="e.g. Hammer's Bandit Hegemony">
-      </div>
-      <div class="ratx-field ratx-grow">
-        <label for="cf-parents">Borrows from <span class="ratx-hint">· parent faction codes, comma between</span></label>
-        <input id="cf-parents" list="f-faction-list" autocomplete="off" spellcheck="false" placeholder="e.g. FS, or MERC">
-      </div>
-      <div class="ratx-field">
-        <label for="cf-group">Region</label>
-        <select id="cf-group">
-          <option value="IS">Inner Sphere</option>
-          <option value="CLAN">Clan</option>
-          <option value="PERIPHERY">Periphery</option>
-          <option value="DEEP_PERIPHERY">Deep Periphery</option>
-        </select>
-      </div>
-      <div class="ratx-field ratx-cf-year">
-        <label for="cf-start">From year</label>
-        <input id="cf-start" type="number" inputmode="numeric" placeholder="always">
-      </div>
-      <div class="ratx-field ratx-cf-year">
-        <label for="cf-end">To year</label>
-        <input id="cf-end" type="number" inputmode="numeric" placeholder="never ends">
-      </div>
-      <div class="ratx-field ratx-grow">
-        <label for="cf-ratings">Equipment ratings <span class="ratx-hint">· lowest first; blank uses the parent's</span></label>
-        <input id="cf-ratings" autocomplete="off" placeholder="e.g. F, D, C, B, A">
-      </div>
-      <div class="ratx-field ratx-cf-checks">
-        <label class="ratx-check"><input type="checkbox" id="cf-minor"> Minor power</label>
-        <label class="ratx-check"><input type="checkbox" id="cf-playable" checked> Playable in MekHQ</label>
-      </div>
-      <p class="ratx-cf-problems" id="cf-problems" role="alert" hidden></p>
-      <div class="ratx-cf-buttons">
-        <button type="submit" class="ratx-button" id="cf-use">Use in this tab</button>
-        <button type="button" class="ratx-button-quiet" id="cf-download">Download .yml</button>
-        <button type="button" class="ratx-button-quiet" id="cf-clear">Clear form</button>
-      </div>
-    </form>
-  </section>
 
   <p class="ratx-note" id="ratx-note" hidden></p>
 
@@ -330,6 +273,132 @@ scripts:
       </div>
       <div class="ratx-scroll"><table class="ratx-table ratx-heat"><thead id="c-head"></thead><tbody id="c-body"></tbody></table></div>
     </div>
+  </section>
+
+  <!-- View: custom data. Your own factions and units, and canon units you override; this browser tab only -->
+  <section id="view-custom" class="ratx-view" aria-label="Custom data" hidden>
+    <div class="ratx-panel ratx-cu-intro">
+      <p class="ratx-sub">Add your own factions and units, or change how a canon unit generates, and see the odds straight away on the other tabs. Step 3 gives you the lines and files to put in MegaMek. Everything here lives in this browser tab only and is gone when you reload.</p>
+    </div>
+
+    <section class="ratx-panel ratx-cf" id="cf-panel" aria-label="Your factions">
+      <h2><span class="ratx-step">1</span> Your factions <span class="ratx-hint">· skip this if you only use MegaMek's own factions</span></h2>
+      <p class="ratx-help">Try availability for a faction of your own. It lives in this browser tab only and is gone when you reload. A file you load is read here in your browser and never uploaded.</p>
+      <p class="ratx-cf-warning"><strong>MegaMek and MekHQ only know your faction if its file is installed.</strong> Save it as <code>data/universe/factions/CODE.yml</code> inside your user files directory (MegaMek: Client Settings, User Files Directory), and restart. The code you use here must match the file's <code>key:</code> line exactly, or MegaMek ignores your unit-file lines.</p>
+      <ul class="ratx-cf-list" id="cf-list" hidden></ul>
+      <div class="ratx-cf-load">
+        <label class="ratx-button-quiet ratx-file-button" for="cf-file">Load my faction's .yml</label>
+        <input type="file" id="cf-file" accept=".yml,.yaml,text/yaml" class="ratx-visually-hidden">
+        <span class="ratx-hint">or fill in a new one below</span>
+      </div>
+      <form class="ratx-cf-form" id="cf-form" novalidate>
+        <div class="ratx-field">
+          <label for="cf-key">Code <span class="ratx-hint">· the file's key</span></label>
+          <input id="cf-key" autocomplete="off" spellcheck="false" placeholder="e.g. HBH">
+        </div>
+        <div class="ratx-field ratx-grow">
+          <label for="cf-name">Name</label>
+          <input id="cf-name" autocomplete="off" placeholder="e.g. Hammer's Bandit Hegemony">
+        </div>
+        <div class="ratx-field ratx-grow">
+          <label for="cf-parents">Borrows from <span class="ratx-hint">· parent faction codes, comma between</span></label>
+          <input id="cf-parents" list="f-faction-list" autocomplete="off" spellcheck="false" placeholder="e.g. FS, or MERC">
+        </div>
+        <div class="ratx-field">
+          <label for="cf-group">Region</label>
+          <select id="cf-group">
+            <option value="IS">Inner Sphere</option>
+            <option value="CLAN">Clan</option>
+            <option value="PERIPHERY">Periphery</option>
+            <option value="DEEP_PERIPHERY">Deep Periphery</option>
+          </select>
+        </div>
+        <div class="ratx-field ratx-cf-year">
+          <label for="cf-start">From year</label>
+          <input id="cf-start" type="number" inputmode="numeric" placeholder="always">
+        </div>
+        <div class="ratx-field ratx-cf-year">
+          <label for="cf-end">To year</label>
+          <input id="cf-end" type="number" inputmode="numeric" placeholder="never ends">
+        </div>
+        <div class="ratx-field ratx-grow">
+          <label for="cf-ratings">Equipment ratings <span class="ratx-hint">· lowest first; blank uses the parent's</span></label>
+          <input id="cf-ratings" autocomplete="off" placeholder="e.g. F, D, C, B, A">
+        </div>
+        <div class="ratx-field ratx-cf-checks">
+          <label class="ratx-check"><input type="checkbox" id="cf-minor"> Minor power</label>
+          <label class="ratx-check"><input type="checkbox" id="cf-playable" checked> Playable in MekHQ</label>
+        </div>
+        <p class="ratx-cf-problems" id="cf-problems" role="alert" hidden></p>
+        <div class="ratx-cf-buttons">
+          <button type="submit" class="ratx-button" id="cf-use">Use in this tab</button>
+          <button type="button" class="ratx-button-quiet" id="cf-download">Download .yml</button>
+          <button type="button" class="ratx-button-quiet" id="cf-clear">Clear form</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="ratx-panel ratx-cu" id="cu-panel" aria-label="Units">
+      <h2><span class="ratx-step">2</span> Units and their availability</h2>
+      <ul class="ratx-cf-list" id="cu-list" hidden></ul>
+      <div class="ratx-cu-add">
+        <fieldset class="ratx-group">
+          <legend>Add your own unit</legend>
+          <p class="ratx-help">Paste the unit's .mtf or .blk file, or load it, and the boxes below fill in. The file is read in your browser and never uploaded. Check the boxes, then add it.</p>
+          <div class="ratx-cf-load">
+            <label class="ratx-button-quiet ratx-file-button" for="cu-file">Load a .mtf or .blk</label>
+            <input type="file" id="cu-file" accept=".mtf,.blk,text/plain" class="ratx-visually-hidden">
+            <span class="ratx-hint">or paste it here</span>
+          </div>
+          <textarea id="cu-paste" rows="4" spellcheck="false" placeholder="Paste the whole unit file here" aria-label="Unit file text"></textarea>
+          <form class="ratx-cf-form" id="cu-form" novalidate>
+            <div class="ratx-field ratx-grow">
+              <label for="cu-chassis">Chassis</label>
+              <input id="cu-chassis" autocomplete="off" placeholder="e.g. Grimjack, or Atlas for your own Atlas variant">
+            </div>
+            <div class="ratx-field">
+              <label for="cu-model">Model</label>
+              <input id="cu-model" autocomplete="off" placeholder="e.g. GRM-1A">
+            </div>
+            <div class="ratx-field">
+              <label for="cu-type">Unit type</label>
+              <select id="cu-type"></select>
+            </div>
+            <div class="ratx-field">
+              <label for="cu-weight">Weight class</label>
+              <select id="cu-weight"></select>
+            </div>
+            <div class="ratx-field ratx-cf-year">
+              <label for="cu-year">Intro year</label>
+              <input id="cu-year" type="number" inputmode="numeric" placeholder="e.g. 3049">
+            </div>
+            <div class="ratx-field ratx-cf-checks">
+              <label class="ratx-check"><input type="checkbox" id="cu-clan"> Clan tech</label>
+              <label class="ratx-check"><input type="checkbox" id="cu-omni"> Omni</label>
+            </div>
+            <p class="ratx-cf-problems" id="cu-problems" role="alert" hidden></p>
+            <div class="ratx-cf-buttons">
+              <button type="submit" class="ratx-button" id="cu-add">Add this unit</button>
+              <button type="button" class="ratx-button-quiet" id="cu-clear">Clear</button>
+            </div>
+          </form>
+        </fieldset>
+        <fieldset class="ratx-group">
+          <legend>Change a canon unit</legend>
+          <p class="ratx-help">Pick a unit MegaMek already has. Your numbers replace canon for the factions and years you list; everything else keeps canon.</p>
+          <div class="ratx-hunit-row">
+            <input id="cu-canon" list="h-unit-list" autocomplete="off" placeholder="e.g. Archer ARC-2R" aria-label="Canon unit">
+            <button type="button" class="ratx-button-quiet" id="cu-canon-add">Add</button>
+          </div>
+        </fieldset>
+      </div>
+      <div id="cu-editor" class="ratx-cu-editor"></div>
+    </section>
+
+    <section class="ratx-panel ratx-cu" id="cu-files-panel" aria-label="Your files">
+      <h2><span class="ratx-step">3</span> Your files</h2>
+      <div id="cu-files"></div>
+    </section>
   </section>
 
   <footer class="ratx-panel ratx-about">
