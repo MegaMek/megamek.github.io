@@ -75,9 +75,19 @@ List will be updated as servers are added, removed, and updated.
 
 ## Saved Games
 
-Type `/save` in chat to save a game on the server, and `/load` to pick it up later. The Lynx X servers
-(megamek.lynxx-it.de) also put those saves online, one folder per port, so you can download a copy:
-[megamek.lynxx-it.de/backup](https://megamek.lynxx-it.de/backup/).
+Type `/save <name>` in chat to save a game on the server, and `/load <name>` to pick it up later. The servers
+below also put their saves online, so you can download a copy:
+
+|Server|Saved Games|
+|:------|:------|
+|blackhearts.megamek.games|[Download saves](https://blackhearts.megamek.games/backup/)|
+|hells-horses.megamek.games|[Download saves](https://hells-horses.megamek.games/backup/)|
+|wolverines.megamek.games|[Download saves](https://wolverines.megamek.games/backup/)|
+|megamek.lynxx-it.de|[Download saves](https://megamek.lynxx-it.de/backup/), one folder per port|
+{: .table .table-sm .table-striped .server-table}
+
+On the MegaMek Team servers, saves older than 30 days move to the `archive` folder, and saves from earlier
+MegaMek versions are kept there too.
 
 ## Scheduled Server Restarts
 
