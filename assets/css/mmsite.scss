@@ -894,3 +894,11 @@ input:checked + .slider:before {
   font-size: 0.85rem;
   opacity: 0.8;
 }
+
+/* Server lists on the Dedicated Servers page. Follows the light and dark theme. */
+.server-table {
+  --bs-table-bg: var(--card-color);
+  --bs-table-color: var(--text-color);
+  --bs-table-striped-color: var(--text-color);
+  --bs-table-border-color: rgba(128, 128, 128, 0.35);
+}
