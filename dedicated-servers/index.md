@@ -64,15 +64,6 @@ List will be updated as servers are added, removed, and updated.
 |raliasraiders.ca |2825|0.51.00.1|2048M - Regimental? |[RR] Sierra Invenio|
 {: .table .table-sm .table-striped .server-table}
 
-### Deprecated Servers
-
-|Server Name|Port Number|Version|Game Size|Provided By|
-|:------|:-----:|:--------:|:--:|-------:|
-|magistracy-of-canopus.megamek.games |2346|0.48.0 (Stable)|512M - Companies    |Delra|
-|houseofmors.megamek.games    |2346|0.50.03|768M - Companies    |Mors2657|
-|houseofmors2.megamek.games   |2346|0.50.03|768M - Companies    |Mors2657|
-{: .table .table-sm .table-striped .server-table}
-
 ## Saved Games
 
 Type `/save <name>` in chat to save a game on the server, and `/load <name>` to pick it up later. A server
