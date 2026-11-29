@@ -92,7 +92,7 @@
     view: 'table', year: 3151, faction: 'IS', unitType: 0, ratings: ['C'], query: '', showAll: false,
     weights: [], motives: null, network: 0, roles: [], strictness: 2, editing: null, extraRows: { model: [], chassis: [] },
     showCommands: false, historyFactions: ['FS', 'LA', 'DC', 'CC', 'FWL'], historySubjects: ['Atlas AS7-D'],
-    historySameScale: false,
+    historySameScale: true, historyCombine: false, historyOpenGroups: new Set(),
   };
 
   // ---------------------------------------------------------------- loading
@@ -224,7 +224,8 @@
     state.showCommands = params.get('cmd') === '1';
     // unit holds up to five names split by "~"; older links hold one
     if (params.has('unit')) state.historySubjects = params.get('unit').split('~').map((name) => name.trim()).filter(Boolean).slice(0, MAX_SUBJECTS);
-    state.historySameScale = params.get('hs') === '1';
+    state.historySameScale = params.get('hs') !== '0';
+    state.historyCombine = params.get('hc') === '1';
     if (params.has('hf')) state.historyFactions = parseFactionList(params.get('hf'), Infinity);
     if (params.has('cf')) $('c-factions').value = params.get('cf');
     // edit=<unit name> opens that unit's code editor, so other pages can link straight to it
@@ -253,7 +254,7 @@
     if (state.roles.length) params.set('roles', state.roles.join(','));
     if (state.strictness !== 2) params.set('s', state.strictness);
     if (state.showCommands) params.set('cmd', '1');
-    if (state.view === 'history') { params.set('unit', state.historySubjects.join('~')); params.set('hf', state.historyFactions.join(',')); if (state.historySameScale) params.set('hs', '1'); }
+    if (state.view === 'history') { params.set('unit', state.historySubjects.join('~')); params.set('hf', state.historyFactions.join(',')); if (!state.historySameScale) params.set('hs', '0'); if (state.historyCombine) params.set('hc', '1'); }
     if (state.view === 'compare') params.set('cf', $('c-factions').value);
     if (state.editing !== null && work.models[state.editing]) params.set('edit', work.models[state.editing].key);
     history.replaceState(null, '', `#${params}`);
@@ -1156,12 +1157,18 @@
       if (shown.length === 0) continue;
       const allTicked = covered.length > 0 && tickedCount === covered.length;
       const someTicked = tickedCount > 0 && !allTicked;
-      html.push(`<fieldset class="ratx-group"><legend>`
+      // Collapsed until opened; a filter opens every group with a match. The header names what is ticked inside.
+      const isOpen = Boolean(query) || state.historyOpenGroups.has(group);
+      const tickedCodes = members.filter((faction) => picked.has(faction.key)).map((faction) => faction.key);
+      const tickedText = tickedCodes.length > 8 ? `${tickedCodes.slice(0, 8).join(', ')} +${tickedCodes.length - 8} more` : tickedCodes.join(', ');
+      html.push(`<details class="ratx-group ratx-hgroup" data-group-box="${esc(group)}"${isOpen ? ' open' : ''}><summary>`
         + `<label class="ratx-check"><input type="checkbox" data-group="${esc(group)}"${allTicked ? ' checked' : ''}${someTicked ? ' data-partial="1"' : ''}`
         + `${covered.length ? '' : ' disabled'}> All ${esc(group === 'Minor and other' ? 'minor and other' : group)}</label>`
-        + ` <span class="ratx-hint">${tickedCount} of ${covered.length}</span></legend><div class="ratx-checks">`
+        + ` <span class="ratx-hint">${tickedCount} of ${covered.length}</span>`
+        + (tickedText ? ` <span class="ratx-hgroup-picked">${esc(tickedText)}</span>` : '')
+        + '</summary><div class="ratx-checks">'
         + shown.map(({ faction, label }) => `<label class="ratx-check"><input type="checkbox" data-faction="${esc(faction.key)}"${picked.has(faction.key) ? ' checked' : ''}> ${esc(label)}</label>`).join('')
-        + '</div></fieldset>');
+        + '</div></details>');
     }
     $('h-faction-groups').innerHTML = html.join('') || '<p class="ratx-muted">No faction matches that filter.</p>';
     for (const box of $('h-faction-groups').querySelectorAll('[data-partial]')) box.indeterminate = true;
@@ -1282,6 +1289,8 @@
     $('h-missing').hidden = true;
     $('h-same-scale-box').hidden = true;
     $('h-same-scale').checked = state.historySameScale;
+    $('h-combine-box').hidden = true;
+    $('h-combine').checked = state.historyCombine;
     const subjects = [];
     const unknown = [];
     for (const name of state.historySubjects) {
@@ -1384,6 +1393,7 @@
       variantOrder = models.filter((modelIndex) => totals.get(modelIndex) > 0).sort((a, b) => totals.get(b) - totals.get(a));
       lineNames = variantOrder.map((modelIndex) => work.models[modelIndex].model || work.models[modelIndex].key);
     }
+    const allCharts = [];
     const charts = [];
     const missing = [];
     for (const entry of perFaction) {
@@ -1394,17 +1404,29 @@
       const series = points.map((list, index) => ({
         ...seriesStyle(index), name: lineNames[index], shortName: lineNames[index], points: list, before: before ? before[index] : null,
       }));
+      const chart = { ...entry, series };
+      allCharts.push(chart);
       if (series.every((line) => peakOf(line.points) === 0 && peakOf(line.before) === 0)) missing.push(entry);
-      else charts.push({ ...entry, series });
+      else charts.push(chart);
     }
-    const shown = trimToRolledYears(years, charts);
+    const combine = state.historyCombine && factions.length > 1;
+    // Combined: every ticked faction counts, a never-rolling one as zero, so the average is over what was ticked
+    const drawn = combine ? [{ series: averageSeries(allCharts) }] : charts;
+    const shown = trimToRolledYears(years, drawn);
     const subjectText = byVariant ? `${subjects[0].label}, each variant` : subjects.map((s) => s.label).join(' vs ');
     const trimNote = shown.length < years.length ? ` · ${shown[0]}-${shown[shown.length - 1]}, the years it rolls` : '';
-    $('h-heading').textContent = `${subjectText}: chance per roll on each faction's ${typeName} table${trimNote}${beforeNote()}`;
+    const tableText = combine ? `average of ${factions.length} factions' ${typeName} tables` : `each faction's ${typeName} table`;
+    $('h-heading').textContent = `${subjectText}: chance per roll on ${tableText}${trimNote}${beforeNote()}`;
     const legendSeries = lineNames.map((name, index) => ({ ...seriesStyle(index), name }));
     $('h-legend').innerHTML = legendHtml(legendSeries);
-    $('h-same-scale-box').hidden = charts.length < 2;
-    if (charts.length === 0) {
+    $('h-combine-box').hidden = factions.length < 2;
+    $('h-same-scale-box').hidden = combine || charts.length < 2;
+    if (combine) {
+      $('h-chart').className = 'ratx-chart';
+      const ratings = factions.map(({ faction, rating }) => `${faction.key} ${rating}`).join(', ');
+      $('h-chart').innerHTML = `<p class="ratx-chart-caption">Average of ${esc(factions.map(({ faction }) => faction.key).join(', '))}`
+        + ` <span class="ratx-hint">ratings: ${esc(ratings)}</span></p>${chartSvg(shown, drawn[0].series, seriesMax(drawn[0].series), BIG_CHART)}`;
+    } else if (charts.length === 0) {
       $('h-chart').className = 'ratx-chart';
       $('h-chart').innerHTML = '<p class="ratx-muted">None of the ticked factions rolls this in these years.</p>';
     } else if (charts.length === 1) {
@@ -1419,9 +1441,33 @@
         + `${chartSvg(shown, chart.series, state.historySameScale ? sharedMax : seriesMax(chart.series), SMALL_CHART)}</figure>`).join('');
     }
     if (missing.length) {
+      const names = missing.map(({ faction }) => `${factionName(faction, years[years.length - 1])} (${faction.key})`).join(', ');
       $('h-missing').hidden = false;
-      $('h-missing').textContent = `Never rolled in these years, so not charted: ${missing.map(({ faction }) => `${factionName(faction, years[years.length - 1])} (${faction.key})`).join(', ')}.`;
+      $('h-missing').textContent = combine
+        ? `Never rolled in these years, so they count as zero in the average: ${names}.`
+        : `Never rolled in these years, so not charted: ${names}.`;
     }
+  }
+
+  /**
+   * One line per series, each the mean across the factions' charts. A year counts only the factions that exist then,
+   * so a Clan founded in 3060 does not drag down the years before it.
+   */
+  function averageSeries(charts) {
+    const mean = (lists) => {
+      if (lists.some((list) => !list)) return null;
+      return lists[0].map((first, yearIndex) => {
+        let total = 0;
+        let count = 0;
+        for (const list of lists) if (list[yearIndex] !== null) { total += list[yearIndex]; count++; }
+        return count ? total / count : null;
+      });
+    };
+    return charts[0].series.map((line, index) => ({
+      ...line,
+      points: mean(charts.map((chart) => chart.series[index].points)),
+      before: mean(charts.map((chart) => chart.series[index].before)),
+    }));
   }
 
   /**
@@ -1759,8 +1805,18 @@
     });
     for (const id of ['h-from', 'h-to']) $(id).addEventListener('change', render);
     $('h-same-scale').addEventListener('change', (event) => { state.historySameScale = event.target.checked; render(); });
+    $('h-combine').addEventListener('change', (event) => { state.historyCombine = event.target.checked; render(); });
     $('h-faction-filter').addEventListener('input', renderHistoryPicker);
     $('h-clear').addEventListener('click', () => { state.historyFactions = []; render(); });
+    // Opening a group is kept in state, since every redraw rebuilds the list; the tick-all box in a header does not toggle it
+    $('h-faction-groups').addEventListener('click', (event) => {
+      const summary = event.target.closest('summary');
+      if (!summary || event.target.closest('label')) return;
+      event.preventDefault();
+      const group = summary.parentElement.dataset.groupBox;
+      if (state.historyOpenGroups.has(group)) state.historyOpenGroups.delete(group); else state.historyOpenGroups.add(group);
+      summary.parentElement.open = state.historyOpenGroups.has(group);
+    });
     $('h-faction-groups').addEventListener('change', (event) => {
       const box = event.target;
       if (box.dataset.group) {

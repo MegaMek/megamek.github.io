@@ -78,7 +78,7 @@ scripts:
 
     <p class="ratx-lineage" id="f-lineage" data-views="table history" aria-live="polite"></p>
 
-    <details class="ratx-ratgen" id="f-ratgen">
+    <details class="ratx-ratgen" id="f-ratgen" open>
       <summary>RAT Generator options <span class="ratx-hint" id="f-ratgen-summary"></span></summary>
       <div class="ratx-ratgen-grid">
         <fieldset class="ratx-group" id="f-weights-box">
@@ -198,12 +198,15 @@ scripts:
         <input id="h-faction-filter" type="search" autocomplete="off" spellcheck="false" placeholder="Filter by name or code" aria-label="Filter the faction list">
         <button type="button" class="ratx-button-quiet" id="h-clear">Clear all</button>
       </div>
-      <p class="ratx-hint">Lists the factions active between From and To. Tick a group's box to tick all of it.</p>
+      <p class="ratx-hint">Lists the factions active between From and To. Click a group to open it; tick its box to tick all of it.</p>
       <div id="h-faction-groups" class="ratx-hpicker-groups"></div>
     </div>
     <div class="ratx-panel">
       <div class="ratx-hchart-head">
         <h2 id="h-heading">Chance per roll by year</h2>
+        <label class="ratx-check ratx-check-small" id="h-combine-box" hidden title="One chart instead of one per faction. Each line is the average chance across the ticked factions; a faction that never rolls it counts as zero.">
+          <input type="checkbox" id="h-combine"> Combine into one chart
+        </label>
         <label class="ratx-check ratx-check-small" id="h-same-scale-box" hidden title="Off: each chart fits its own lines, so small ones stay readable. On: every chart shares one scale, so heights compare across factions.">
           <input type="checkbox" id="h-same-scale"> Same scale on every chart
         </label>
