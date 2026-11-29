@@ -1922,6 +1922,8 @@
     'uw-kind-wars': 'Wars: groups of factions fighting each other.',
     'uw-kind-alliances': 'Alliances: groups of factions on the same side.',
     'uw-kind-contained': 'Factions that sit inside the borders of another faction without holding worlds there, such as a rebel group.',
+    'uw-kind-rivalries': 'Rivalries: pairs of factions with a standing grudge. Most have no dates, so they have cards for the year but no bars on the timeline.',
+    'uw-kind-neutral': 'Factions the game treats as neutral, and the few they are not neutral towards.',
     // Custom data: units
     'cu-paste': 'Paste the whole text of a unit file, .mtf or .blk. The boxes below fill in from it. It is read in your browser and never uploaded.',
     'cu-chassis': 'The design\'s name. Use a canon chassis name, such as Atlas, to make your own variant of it; a new name starts a new design.',

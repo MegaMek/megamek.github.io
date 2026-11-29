@@ -526,7 +526,8 @@
 
   // ---------------------------------------------------------------- the Wars and alliances section
   // Each war, alliance and "inside another faction" entry of the diplomacy files, as one row of a timeline and one
-  // card in the list for the chosen year. Rivalries and neutral factions mostly have no dates, so they are listed.
+  // card in the list for the chosen year. Rivalries and neutral factions mostly have no dates, so they have cards
+  // for the year but no bars on the timeline.
   const TIMELINE_KINDS = {
     wars: { label: 'Wars', one: 'War' },
     alliances: { label: 'Alliances', one: 'Alliance' },
@@ -637,8 +638,10 @@
   function partyHtml(entry, party, year, onlyThisYear) {
     const joiner = entry.kind === 'wars' ? '<span class="uw-versus">vs</span>' : '<span class="uw-versus">and</span>';
     const ownDates = party.start !== entry.start || party.end !== entry.end;
-    const factions = onlyThisYear ? presentIn(party.factions, year) : party.factions;
-    return `<div class="uw-party${partyHappening(party, year) ? '' : ' is-off'}">${factions.map((key) => factionChip(key, year)).join(joiner)}`
+    const factions = [...new Set(onlyThisYear ? presentIn(party.factions, year) : party.factions)];
+    // The files write a faction at war with itself by naming it twice
+    const internal = factions.length === 1 && entry.kind === 'wars' ? '<span class="uw-versus">an internal war</span>' : '';
+    return `<div class="uw-party${partyHappening(party, year) ? '' : ' is-off'}">${factions.map((key) => factionChip(key, year)).join(joiner)}${internal}`
       + `${ownDates && entry.parties.length > 1 ? ` <span class="ratx-hint">${esc(datesText(party.start, party.end))}</span>` : ''}</div>`;
   }
 
@@ -653,28 +656,57 @@
       + `<span class="ratx-hint">${esc(datesText(entry.start, entry.end))}</span></button>${who}</li>`;
   }
 
+  /** Whether any of these factions matches the search box, by exact code or part of its name. An empty box matches all. */
+  function factionsMatchSearch(codes, year) {
+    const query = $('uw-search').value.trim().toLowerCase();
+    if (!query) return true;
+    return codes.some((code) => code.toLowerCase() === query || nameOfCode(code, year).toLowerCase().includes(query));
+  }
+
+  /** Rivalries in effect, as one card of pairs: most have no name or dates of their own to make a card each. */
+  function rivalryCardHtml(year) {
+    const rivals = diplomacy.filter((item) => item.kind === 'rivalries'
+      && happeningIn(item.factions, item.start, item.end, year) && factionsMatchSearch(item.factions, year));
+    if (rivals.length === 0) return { count: 0, html: '' };
+    const rows = rivals.map((item) => `<div class="uw-party">${presentIn(item.factions, year).map((key) => factionChip(key, year)).join('<span class="uw-versus">and</span>')}`
+      + `${item.start || item.end ? ` <span class="ratx-hint">${esc(datesText(item.start, item.end))}</span>` : ''}</div>`).join('');
+    return {
+      count: rivals.length,
+      html: `<li class="uw-card is-rivalries"><div class="uw-card-head"><span class="uw-kind">Rivalry</span>`
+        + `<strong>${rivals.length} pair${rivals.length === 1 ? '' : 's'} of rivals</strong></div>${rows}</li>`,
+    };
+  }
+
+  /** Neutral factions that exist this year, a card each, with the factions they are not neutral towards. */
+  function neutralCardsHtml(year) {
+    const cards = [];
+    for (const item of neutrals) {
+      if (presentIn([item.faction], year).length === 0 || !entryByKey.has(item.faction)) continue;
+      const exceptions = presentIn([...new Set(item.exceptions.flat())], year);
+      if (!factionsMatchSearch([item.faction, ...exceptions], year)) continue;
+      cards.push(`<li class="uw-card is-neutral"><div class="uw-card-head"><span class="uw-kind">Neutral</span>`
+        + `<strong>${esc(nameOfCode(item.faction, year))}</strong></div><div class="uw-party">${factionChip(item.faction, year)}`
+        + `<span class="uw-versus">${exceptions.length ? 'is neutral, except towards' : 'is neutral towards everyone'}</span></div>`
+        + `${exceptions.length ? `<div class="uw-party">${exceptions.map((key) => factionChip(key, year)).join('')}</div>` : ''}</li>`);
+    }
+    return { count: cards.length, html: cards.join('') };
+  }
+
   function renderWarsYear(year, selectedId) {
-    const active = diplomacyEntries.filter((entry) => entryShown(entry, year) && entryInYear(entry, year));
+    const groups = [];
+    for (const [kind, words] of Object.entries(TIMELINE_KINDS)) {
+      const entries = diplomacyEntries.filter((entry) => entry.kind === kind && entryShown(entry, year) && entryInYear(entry, year));
+      groups.push({ kind, label: words.label, count: entries.length, html: entries.map((entry) => entryCardHtml(entry, year, selectedId)).join('') });
+    }
+    if ($('uw-kind-rivalries').checked) groups.push({ kind: 'rivalries', label: 'Rivalries', ...rivalryCardHtml(year) });
+    if ($('uw-kind-neutral').checked) groups.push({ kind: 'neutral', label: 'Neutral factions', ...neutralCardsHtml(year) });
+    let total = 0;
+    for (const group of groups) total += group.count;
     $('uw-year-heading').textContent = `In ${year}`;
-    $('uw-year-count').textContent = `${active.length} in effect`;
-    $('uw-year-list').innerHTML = active.map((entry) => entryCardHtml(entry, year, selectedId)).join('')
-      || '<li class="ratx-muted">Nothing in the data is in effect this year with these filters.</li>';
-    // Rivalries and neutral factions: listed, since most have no dates to put on a timeline
-    const rivals = diplomacy.filter((item) => item.kind === 'rivalries' && happeningIn(item.factions, item.start, item.end, year));
-    const rivalHtml = rivals.length
-      ? `<details class="uw-more"><summary>Rivalries in effect <span class="ratx-hint">${rivals.length}</span></summary><ul class="ux-plain">`
-        + rivals.map((item) => `<li>${item.factions.map((key) => link(key, year)).join(' and ')}${item.start || item.end ? ` <span class="ratx-hint">${esc(datesText(item.start, item.end))}</span>` : ''}</li>`).join('')
-        + '</ul></details>'
-      : '';
-    const neutralNow = neutrals.filter((item) => presentIn([item.faction], year).length === 1);
-    const neutralHtml = neutralNow.length
-      ? `<details class="uw-more"><summary>Neutral factions <span class="ratx-hint">${neutralNow.length}</span></summary><ul class="ux-plain">`
-        + neutralNow.map((item) => {
-          const exceptions = presentIn([...new Set(item.exceptions.flat())], year);
-          return `<li>${link(item.faction, year)} is treated as neutral${exceptions.length ? `, except towards ${exceptions.map((code) => link(code, year)).join(', ')}` : ''}.</li>`;
-        }).join('') + '</ul></details>'
-      : '';
-    $('uw-more').innerHTML = rivalHtml + neutralHtml;
+    $('uw-year-count').textContent = `${total} in effect`;
+    $('uw-year-list').innerHTML = groups.filter((group) => group.count > 0)
+      .map((group) => `<h3 class="uw-group is-${group.kind}">${esc(group.label)} <span class="ratx-hint">${group.count}</span></h3><ul class="uw-cards">${group.html}</ul>`).join('')
+      || '<p class="ratx-muted">Nothing in the data is in effect this year with these filters.</p>';
   }
 
   function renderWarsTimeline(year, selectedId) {
@@ -807,7 +839,7 @@
     $('uw-year').addEventListener('change', (event) => setYear(event.target.value));
     $('uw-year-range').addEventListener('change', (event) => setYear(event.target.value));
     $('uw-search').addEventListener('input', renderWars);
-    for (const kind of Object.keys(TIMELINE_KINDS)) $(`uw-kind-${kind}`).addEventListener('change', renderWars);
+    for (const kind of [...Object.keys(TIMELINE_KINDS), 'rivalries', 'neutral']) $(`uw-kind-${kind}`).addEventListener('change', renderWars);
     $('section-wars').addEventListener('click', (event) => {
       if (event.target.closest('[data-war-close]')) { setHash({ war: null }); return; }
       const yearButton = event.target.closest('[data-war-year]');

@@ -101,7 +101,11 @@
 
 /* ---------- Wars and alliances ---------- */
 .ux-panel-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
-.uw-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 10px; }
+/* The year view: a heading per kind, then that kind's cards */
+.uw-year-list { display: flex; flex-direction: column; gap: 6px; }
+.ratx h3.uw-group { margin: 10px 0 2px; font-size: 13px; color: var(--uw-color); }
+.ratx h3.uw-group:first-child { margin-top: 0; }
+.uw-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 10px; align-items: start; }
 .uw-cards li::before { content: none; margin: 0; padding: 0; }
 .uw-card { padding: 8px 10px 10px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border-color); border-left: 3px solid var(--uw-color); display: flex; flex-direction: column; gap: 6px; }
 .uw-card.is-current { outline: 1px solid var(--bt-yellow); }
@@ -109,20 +113,20 @@
 .uw-card { max-height: 280px; overflow-y: auto; }
 #section-wars .ratx-checks .ratx-check { text-transform: none; }
 .uw-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 0; border: 0; background: none; color: var(--text-color); font: inherit; text-align: left; cursor: pointer; }
-.uw-card-head:hover strong { color: var(--bt-yellow); }
+button.uw-card-head:hover strong { color: var(--bt-yellow); }
+div.uw-card-head { cursor: default; }
 .uw-kind { font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--uw-color); }
 .is-wars { --uw-color: rgb(220, 80, 80); }
 .is-alliances { --uw-color: rgb(100, 180, 255); }
 .is-contained { --uw-color: #7dcc80; }
+.is-rivalries { --uw-color: #ff8c42; }
+.is-neutral { --uw-color: rgb(192, 192, 255); }
 .uw-party { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; }
 .uw-party.is-off { opacity: 0.45; }
 .uw-versus { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-color-tertiary); }
 .ratx a.uw-faction, .uw-faction { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .ratx a.uw-faction:hover span { color: var(--bt-yellow); }
 .uw-faction.is-gone { opacity: 0.45; }
-.uw-more { margin-top: 10px; font-size: 14px; }
-.uw-more > summary { cursor: pointer; color: var(--text-color-secondary); }
-.uw-more .ux-plain { margin-top: 6px; }
 .uw-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .uw-detail-who { padding: 12px 20px 0; display: flex; flex-direction: column; gap: 6px; }
 
