@@ -368,6 +368,35 @@ a.ratx-lineage-step:hover { text-decoration-color: var(--bt-yellow); }
 .ratx-row-actions { white-space: nowrap; }
 .ratx-row-actions .ratx-button-quiet + .ratx-button-quiet { margin-left: 6px; }
 
+/* ---------- Custom data tab ---------- */
+.ratx-step {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-right: 8px;
+  background: var(--bt-yellow); color: #000; font-weight: 800; font-size: 15px;
+}
+.ratx-cu { display: flex; flex-direction: column; gap: 14px; }
+.ratx-cu .ratx-help { margin: 0 !important; }
+.ratx-cu-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 14px; align-items: start; }
+.ratx-cu-add .ratx-group { display: flex; flex-direction: column; gap: 10px; }
+.ratx .ratx-cu textarea {
+  width: 100%; min-height: 76px; resize: vertical; padding: 8px 10px; background: var(--background-input); color: var(--text-color);
+  border: 1px solid var(--border-color); font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+}
+.ratx-cu-editor { display: flex; flex-direction: column; gap: 10px; }
+.ratx-cu-rows td { vertical-align: middle; }
+.ratx .ratx-cu-rows input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { height: 34px; min-width: 0; width: 100%; }
+.ratx .ratx-cu-rows input[type="number"] { width: 108px; }
+.ratx .ratx-cu-rows input[data-field="code"] { width: 70px; }
+.ratx-cu-effect { font-size: 13px; white-space: nowrap; }
+.ratx-cu-problem { color: var(--damaged); white-space: normal; }
+.ratx-cf-list li.is-selected { outline: 1px solid var(--bt-yellow); }
+.ratx-custom-tag { font-size: 11px; padding: 1px 5px; margin-left: 4px; background: var(--bt-yellow-background); color: var(--bt-yellow); text-transform: uppercase; letter-spacing: 0.06em; }
+.ratx-custom-note {
+  margin: 0 !important; padding: 8px 12px; font-size: 13px; color: #ffe3a8; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center;
+  background: var(--bt-yellow-background-transparent); border-left: 3px solid var(--bt-yellow);
+}
+.ratx-custom-note[hidden] { display: none; }
+.ratx-custom-note .ratx-link-button { font-size: 13px; }
+
 /* ---------- Custom factions ---------- */
 .ratx-link-button {
   border: 0; background: none; padding: 0; cursor: pointer; font-size: 11px; color: var(--bt-yellow);
