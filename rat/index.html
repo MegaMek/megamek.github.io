@@ -31,7 +31,7 @@ scripts:
       <button type="button" class="ratx-tab" data-view="table" aria-pressed="true">Roll table</button>
       <button type="button" class="ratx-tab" data-view="history" aria-pressed="false">Unit across years</button>
       <button type="button" class="ratx-tab" data-view="compare" aria-pressed="false">Compare factions</button>
-      <button type="button" class="ratx-tab" data-view="custom" aria-pressed="false">Custom data</button>
+      <button type="button" class="ratx-tab" data-view="custom" aria-pressed="false">Custom data <small class="ratx-wip-tag">WIP</small></button>
       <a class="ratx-tab" href="/forcegen/" style="text-decoration:none">Force Generator</a>
     </nav>
   </header>
@@ -285,9 +285,14 @@ scripts:
 
   <!-- View: custom data. Your own factions and units, and canon units you override; this browser tab only -->
   <section id="view-custom" class="ratx-view" aria-label="Custom data" hidden>
+    <div class="ratx-wip" role="status">
+      <strong>Work in progress</strong>
+      <span>This tab is not ready to use yet. Every box and button on it is switched off for now. The other tabs work as normal.</span>
+    </div>
     <div class="ratx-panel ratx-cu-intro">
       <p class="ratx-sub">Add your own factions and units, or change how a canon unit generates, and see the odds straight away on the other tabs. Step 3 gives you the lines and files to put in MegaMek. Everything here lives in this browser tab only and is gone when you reload.</p>
     </div>
+    <fieldset class="ratx-wip-lock" disabled aria-label="Switched off while this tab is being finished">
 
     <section class="ratx-panel ratx-cf" id="cf-panel" aria-label="Your factions">
       <h2><span class="ratx-step">1</span> Your factions <span class="ratx-hint">· skip this if you only use MegaMek's own factions</span></h2>
@@ -407,6 +412,7 @@ scripts:
       <h2><span class="ratx-step">3</span> Your files</h2>
       <div id="cu-files"></div>
     </section>
+    </fieldset>
   </section>
 
   <footer class="ratx-panel ratx-about">

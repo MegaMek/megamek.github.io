@@ -21,6 +21,8 @@
   const CHASSIS_SUFFIX = ' (all variants)';
   // The factions ticked when the page opens: a starting example, not a choice the person made
   const STARTER_FACTIONS = ['FS', 'LA', 'DC', 'CC', 'FWL'];
+  // The Custom data tab is being finished: while this is false the tab is locked and nothing leads into it
+  const CUSTOM_DATA_READY = false;
   const MAX_SUBJECTS = 5;
   // What a line measures: the chance per roll, or of at least one in a lance or a company of rolls
   const MEASURES = {
@@ -1035,6 +1037,7 @@
 
   /** Puts a custom faction into this tab, replacing one with the same code. Returns its problems, empty on success. */
   function addCustomFaction(definition, fromFile) {
+    if (!CUSTOM_DATA_READY) return ['The Custom data tab is switched off while it is being finished.'];
     const problems = customFactionProblems(definition);
     if (problems.length) return problems;
     const faction = buildCustomFaction(definition);
@@ -1384,6 +1387,7 @@
 
   /** Adds the unit in the boxes to both engines. Returns its problems as sentences; empty on success. */
   function addCustomUnit() {
+    if (!CUSTOM_DATA_READY) return ['The Custom data tab is switched off while it is being finished.'];
     const chassisName = $('cu-chassis').value.trim();
     const modelName = $('cu-model').value.trim();
     const unitType = Number($('cu-type').value);
@@ -1429,6 +1433,7 @@
 
   /** Starts a list of rows for a canon unit, so its canon numbers can be replaced. */
   function addCanonUnit(name) {
+    if (!CUSTOM_DATA_READY) return ['The Custom data tab is switched off while it is being finished.'];
     const index = unitIndexByName.get(name);
     if (index === undefined) return [`No unit called "${name}". Pick one from the list; a whole chassis cannot be picked here.`];
     if (!unitFiles.has(index)) unitFiles.set(index, { modelIndex: index, custom: Boolean(work.models[index].custom), rows: [], roles: [] });
@@ -1792,7 +1797,7 @@
       `<a class="ratx-button-quiet" href="${esc(mekbayUrl(model, 'Factions'))}" target="_blank" rel="noopener">Availability in MekBay</a>`,
     ];
     const unitFileLink = `<button type="button" class="ratx-button-quiet" data-unit-file-for="${modelIndex}">Set it in the unit file instead</button>`;
-    $('e-links').innerHTML = (model.custom ? '' : links.join('')) + unitFileLink;
+    $('e-links').innerHTML = (model.custom ? '' : links.join('')) + (CUSTOM_DATA_READY ? unitFileLink : '');
     $('e-model-key').textContent = `· ${model.key}`;
     $('e-chassis-key').textContent = `· ${chassisRecord.name} (shared by ${chassisRecord.models.length} model${chassisRecord.models.length === 1 ? '' : 's'})`;
 

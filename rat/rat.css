@@ -378,6 +378,17 @@ a.ratx-lineage-step:hover { text-decoration-color: var(--bt-yellow); }
 .ratx-row-actions { white-space: nowrap; }
 .ratx-row-actions .ratx-button-quiet + .ratx-button-quiet { margin-left: 6px; }
 
+/* The Custom data tab while it is switched off */
+.ratx-wip {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 14px 18px; font-size: 15px; color: #ffe3a8;
+  background: var(--bt-yellow-background); border: 2px solid var(--bt-yellow);
+}
+.ratx-wip strong { font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--bt-yellow); }
+.ratx-wip-lock { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 18px; opacity: 0.45; }
+.ratx-wip-lock * { cursor: not-allowed !important; }
+.ratx-wip-lock label, .ratx-wip-lock a, .ratx-wip-lock summary { pointer-events: none; }
+.ratx-wip-tag { margin-left: 6px; padding: 1px 5px; font-size: 10px; letter-spacing: 0.08em; background: var(--bt-yellow); color: #000; }
+
 /* ---------- Custom data tab ---------- */
 .ratx-step {
   display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-right: 8px;
