@@ -52,31 +52,32 @@ scripts:
 
   <!-- Shared filters -->
   <section class="ratx-panel ratx-filters" aria-label="Filters" id="ratx-filters" hidden>
-    <div class="ratx-field">
+    <div class="ratx-field" data-views="table compare">
       <label for="f-year">Year</label>
       <div class="ratx-year">
         <input id="f-year" type="number" inputmode="numeric">
         <input id="f-year-range" type="range" aria-label="Year slider">
       </div>
     </div>
-    <div class="ratx-field ratx-grow ratx-combo" data-views="table history">
+    <div class="ratx-field ratx-grow ratx-combo" data-views="table">
       <div class="ratx-label-row">
         <label for="f-faction">Faction</label>
         <label class="ratx-check ratx-check-small" title="List commands and other sub-factions (codes with a dot, such as FWL.MM) in the faction list. Typing a command's exact code finds it either way.">
           <input type="checkbox" id="f-show-commands"> Show commands
         </label>
+        <button type="button" class="ratx-link-button" id="cf-open" aria-expanded="false" aria-controls="cf-panel">+ Custom faction</button>
       </div>
       <input id="f-faction" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="f-faction-options"
              autocomplete="off" spellcheck="false" placeholder="Type a name or code, e.g. FS">
       <ul class="ratx-combo-list" id="f-faction-options" role="listbox" aria-label="Factions" hidden></ul>
       <datalist id="f-faction-list"></datalist>
     </div>
-    <div class="ratx-field">
+    <div class="ratx-field" data-views="table compare">
       <label for="f-type">Unit type</label>
       <select id="f-type"></select>
     </div>
     <fieldset class="ratx-field" data-views="table history">
-      <legend>Equipment rating <span class="ratx-hint" data-views="table">· pick one or more</span></legend>
+      <legend>Equipment rating <span class="ratx-hint" data-views="table">· pick one or more</span><span class="ratx-hint" data-views="history">· each faction uses the matching level on its own scale</span></legend>
       <div class="ratx-pills" id="f-ratings"></div>
     </fieldset>
     <div class="ratx-field ratx-grow" data-views="table">
@@ -84,7 +85,7 @@ scripts:
       <input id="f-query" type="search" placeholder="Chassis or model, e.g. Atlas">
     </div>
 
-    <p class="ratx-lineage" id="f-lineage" data-views="table history" aria-live="polite"></p>
+    <p class="ratx-lineage" id="f-lineage" data-views="table" aria-live="polite"></p>
 
     <details class="ratx-ratgen" id="f-ratgen" open>
       <summary>RAT Generator options <span class="ratx-hint" id="f-ratgen-summary"></span></summary>
@@ -113,6 +114,67 @@ scripts:
       </div>
       <button type="button" class="ratx-button-quiet" id="f-ratgen-reset">Clear options</button>
     </details>
+  </section>
+
+  <!-- Custom factions: made here or read from the player's own .yml, kept in this tab only -->
+  <section class="ratx-panel ratx-cf" id="cf-panel" aria-label="Custom factions" hidden>
+    <div class="ratx-cf-head">
+      <h2>Custom factions</h2>
+      <button type="button" class="ratx-button-quiet" id="cf-close">Close</button>
+    </div>
+    <p class="ratx-help">Try availability for a faction of your own. It lives in this browser tab only and is gone when you reload. A file you load is read here in your browser and never uploaded.</p>
+    <p class="ratx-cf-warning"><strong>MegaMek and MekHQ only know your faction if its file is installed.</strong> Save it as <code>data/universe/factions/CODE.yml</code> inside your user files directory (MegaMek: Client Settings, User Files Directory), and restart. The code you use here must match the file's <code>key:</code> line exactly, or MegaMek ignores your unit-file lines.</p>
+    <ul class="ratx-cf-list" id="cf-list" hidden></ul>
+    <div class="ratx-cf-load">
+      <label class="ratx-button-quiet ratx-file-button" for="cf-file">Load my faction's .yml</label>
+      <input type="file" id="cf-file" accept=".yml,.yaml,text/yaml" class="ratx-visually-hidden">
+      <span class="ratx-hint">or fill in a new one below</span>
+    </div>
+    <form class="ratx-cf-form" id="cf-form" novalidate>
+      <div class="ratx-field">
+        <label for="cf-key">Code <span class="ratx-hint">· the file's key</span></label>
+        <input id="cf-key" autocomplete="off" spellcheck="false" placeholder="e.g. HBH">
+      </div>
+      <div class="ratx-field ratx-grow">
+        <label for="cf-name">Name</label>
+        <input id="cf-name" autocomplete="off" placeholder="e.g. Hammer's Bandit Hegemony">
+      </div>
+      <div class="ratx-field ratx-grow">
+        <label for="cf-parents">Borrows from <span class="ratx-hint">· parent faction codes, comma between</span></label>
+        <input id="cf-parents" list="f-faction-list" autocomplete="off" spellcheck="false" placeholder="e.g. FS, or MERC">
+      </div>
+      <div class="ratx-field">
+        <label for="cf-group">Region</label>
+        <select id="cf-group">
+          <option value="IS">Inner Sphere</option>
+          <option value="CLAN">Clan</option>
+          <option value="PERIPHERY">Periphery</option>
+          <option value="DEEP_PERIPHERY">Deep Periphery</option>
+        </select>
+      </div>
+      <div class="ratx-field ratx-cf-year">
+        <label for="cf-start">From year</label>
+        <input id="cf-start" type="number" inputmode="numeric" placeholder="always">
+      </div>
+      <div class="ratx-field ratx-cf-year">
+        <label for="cf-end">To year</label>
+        <input id="cf-end" type="number" inputmode="numeric" placeholder="never ends">
+      </div>
+      <div class="ratx-field ratx-grow">
+        <label for="cf-ratings">Equipment ratings <span class="ratx-hint">· lowest first; blank uses the parent's</span></label>
+        <input id="cf-ratings" autocomplete="off" placeholder="e.g. F, D, C, B, A">
+      </div>
+      <div class="ratx-field ratx-cf-checks">
+        <label class="ratx-check"><input type="checkbox" id="cf-minor"> Minor power</label>
+        <label class="ratx-check"><input type="checkbox" id="cf-playable" checked> Playable in MekHQ</label>
+      </div>
+      <p class="ratx-cf-problems" id="cf-problems" role="alert" hidden></p>
+      <div class="ratx-cf-buttons">
+        <button type="submit" class="ratx-button" id="cf-use">Use in this tab</button>
+        <button type="button" class="ratx-button-quiet" id="cf-download">Download .yml</button>
+        <button type="button" class="ratx-button-quiet" id="cf-clear">Clear form</button>
+      </div>
+    </form>
   </section>
 
   <p class="ratx-note" id="ratx-note" hidden></p>
@@ -205,6 +267,7 @@ scripts:
         <span class="ratx-label">Factions <span class="ratx-hint" id="h-picked-count"></span></span>
         <input id="h-faction-filter" type="search" autocomplete="off" spellcheck="false" placeholder="Filter by name or code" aria-label="Filter the faction list">
         <button type="button" class="ratx-button-quiet" id="h-clear">Clear all</button>
+        <button type="button" class="ratx-link-button" data-cf-open aria-controls="cf-panel">+ Custom faction</button>
       </div>
       <p class="ratx-hint">Lists the factions active between From and To. Click a group to open it; tick its box to tick all of it.</p>
       <div id="h-faction-groups" class="ratx-hpicker-groups"></div>

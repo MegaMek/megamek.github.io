@@ -738,12 +738,317 @@
         + '</div>');
     }
     if (units.length === 0) html.push('<p class="ratx-muted">No model codes changed yet. Only model edits can go in a unit file.</p>');
+    // A line for a custom faction only works once that faction's file is installed
+    const customCodes = new Set();
+    for (const unit of units) for (const faction of unit.byFaction.keys()) if (customFactions.has(faction)) customCodes.add(faction);
+    if (customCodes.size) {
+      html.push(`<p class="ratx-cf-warning">${[...customCodes].map((code) => `<code>${esc(code)}</code>`).join(', ')}`
+        + ` ${customCodes.size === 1 ? 'is a custom faction' : 'are custom factions'}. MegaMek ignores these lines until`
+        + ` <code>data/universe/factions/CODE.yml</code> is in your user files directory with that exact <code>key:</code>.</p>`);
+    }
     if (eraFilesOnly.length) {
       html.push('<div class="ratx-export-unit"><strong>Era files only</strong> <span class="ratx-hint">a unit file cannot hold these: chassis edits, and removed codes (a unit file cannot fall back to a parent faction)</span>'
         + `<ul class="ratx-export-other">${eraFilesOnly.map((edit) => `<li>${esc(editLabel(edit))}</li>`).join('')}</ul></div>`);
     }
     html.push('<p class="ratx-help">On a canon unit the line replaces canon for the factions and years it names, and MegaMek logs a [UnitAvailability] line saying so. After pasting: File &rarr; Units &rarr; Rebuild Unit Cache, then restart MegaMek. Details: docs/Customization/RAT and Force Generator Stuff/custom-unit-availability.txt.</p>');
     $('ratx-export-body').innerHTML = html.join('');
+  }
+
+  // ---------------------------------------------------------------- custom factions (this tab only)
+  // A player's own faction is a .yml file in data/universe/factions under their user files directory; MegaMek and
+  // MekHQ both read it through Factions2. Here a custom faction is typed into a form or read from that file, used in
+  // this tab, and thrown away on reload. Nothing is uploaded: a loaded file is read in the browser.
+  //
+  // MegaMek gives such a faction no era settings of its own, so it borrows from its parents (fallBackFactions) the way
+  // FactionRecord does: unit codes and the weight mix (parents added slot by slot), and the tech percentages (parents
+  // averaged, rounded down). It gets no salvage (getPctSalvage has no fallback) and no Omni, tech or upgrade margin.
+
+  const CUSTOM_KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+  const YAML_LIST_KEYS = new Set(['tags', 'ratingLevels', 'fallBackFactions']);
+  const customFactions = new Map(); // key -> { definition, fromFile }
+
+  /** A YAML line without its comment; a # inside quotes is kept. */
+  function stripYamlComment(line) {
+    let quote = null;
+    for (let position = 0; position < line.length; position++) {
+      const character = line[position];
+      if (quote) { if (character === quote) quote = null; continue; }
+      if (character === '"' || character === "'") { quote = character; continue; }
+      if (character === '#' && (position === 0 || /\s/.test(line[position - 1]))) return line.slice(0, position);
+    }
+    return line;
+  }
+
+  const unquoteYaml = (value) => {
+    const trimmed = value.trim();
+    const quoted = /^"(.*)"$/.exec(trimmed) || /^'(.*)'$/.exec(trimmed);
+    return quoted ? quoted[1].replace(/\\"/g, '"').replace(/\\\\/g, '\\') : trimmed;
+  };
+
+  /**
+   * Reads the few fields the RAT Generator uses from a faction .yml: key, name, yearsActive, tags, ratingLevels and
+   * fallBackFactions. Everything else in the file (leaders, colours, camos) is left alone, since only MegaMek needs it.
+   */
+  function parseFactionYaml(text) {
+    const definition = { key: '', name: '', yearsActive: [], tags: [], ratingLevels: [], fallBackFactions: [] };
+    let section = null;
+    let currentRange = null;
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = stripYamlComment(rawLine);
+      if (!line.trim()) continue;
+      const indent = line.length - line.trimStart().length;
+      const trimmed = line.trim();
+      if (indent === 0) {
+        currentRange = null;
+        const field = /^([A-Za-z]+):\s*(.*)$/.exec(trimmed);
+        section = field ? field[1] : null;
+        if (!field) continue;
+        const value = field[2];
+        if (section === 'key') definition.key = unquoteYaml(value);
+        else if (section === 'name') definition.name = unquoteYaml(value);
+        else if (YAML_LIST_KEYS.has(section) && value.trim().startsWith('[')) {
+          definition[section] = value.trim().replace(/^\[|\]$/g, '').split(',').map(unquoteYaml).filter(Boolean);
+        }
+        continue;
+      }
+      const yearField = (text) => /^(start|end):\s*(\d+)/.exec(text);
+      if (trimmed.startsWith('- ')) {
+        const item = trimmed.slice(2).trim();
+        if (section === 'yearsActive') {
+          currentRange = {};
+          definition.yearsActive.push(currentRange);
+          const field = yearField(item);
+          if (field) currentRange[field[1]] = Number(field[2]);
+        } else if (YAML_LIST_KEYS.has(section)) {
+          definition[section].push(unquoteYaml(item));
+        }
+        continue;
+      }
+      if (section === 'yearsActive' && currentRange) {
+        const field = yearField(trimmed);
+        if (field) currentRange[field[1]] = Number(field[2]);
+      }
+    }
+    return definition;
+  }
+
+  /** A faction .yml MegaMek and MekHQ can load, holding only what the form asks for. */
+  function factionYaml(definition) {
+    const quote = (text) => `"${String(text).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+    const list = (name, values) => (values.length ? [`${name}:`, ...values.map((value) => `  - ${value.includes(':') || value.includes('#') ? quote(value) : value}`)] : []);
+    const lines = [
+      '# Custom faction, made with the MegaMek RAT Explorer.',
+      `# Save it as data/universe/factions/${definition.key}.yml inside your user files directory`,
+      '# (MegaMek: Client Settings, User Files Directory), then restart MegaMek or MekHQ.',
+      `key: ${definition.key}`,
+      `name: ${quote(definition.name)}`,
+      'sucsCodes: []',
+    ];
+    if (definition.yearsActive.length) {
+      lines.push('yearsActive:');
+      for (const range of definition.yearsActive) {
+        lines.push(`  - start: ${range.start}`);
+        if (range.end) lines.push(`    end: ${range.end}`);
+      }
+    }
+    lines.push(...list('tags', definition.tags), ...list('ratingLevels', definition.ratingLevels), ...list('fallBackFactions', definition.fallBackFactions));
+    return `${lines.join('\n')}\n`;
+  }
+
+  /** The rating scale MegaMek uses for it: its own with two or more levels, else the first parent's that fits. */
+  function customRatingSystem(definition) {
+    if (definition.ratingLevels.length >= 2) return definition.ratingLevels.slice();
+    for (const parentKey of definition.fallBackFactions) {
+      const parent = factionByKey.get(parentKey);
+      const parentSystem = parent ? parent.ratingSystem : [];
+      const fits = definition.ratingLevels.length === 0 || parentSystem.includes(definition.ratingLevels[0]);
+      if (parentSystem.length > 1 && fits) return parentSystem.slice();
+    }
+    return definition.ratingLevels.slice();
+  }
+
+  /**
+   * Era settings borrowed from the parents, as FactionRecord resolves them for a faction with none of its own. The
+   * parents' settings in the data file are already resolved, so one level of borrowing is the whole chain.
+   */
+  function inheritedEraSettings(parents, ratingCount) {
+    const settingsByEra = {};
+    for (const era of eras()) {
+      const parentSettings = [];
+      for (const parent of parents) parentSettings.push(parent.eras[String(era)] || {});
+      // Tech percentages: findPctTech averages the parents that have a value, with integer division
+      const pctTech = {};
+      const categories = new Set();
+      for (const settings of parentSettings) for (const category of Object.keys(settings.pctTech || {})) categories.add(category);
+      for (const category of categories) {
+        const byRating = [];
+        for (let rating = 0; rating < Math.max(ratingCount, 1); rating++) {
+          let total = 0;
+          let count = 0;
+          for (const settings of parentSettings) {
+            const value = ((settings.pctTech || {})[category] || [])[rating];
+            if (value !== null && value !== undefined) { total += value; count++; }
+          }
+          byRating.push(count ? Math.trunc(total / count) : null);
+        }
+        pctTech[category] = byRating;
+      }
+      // Weight mix: getWeightDistribution adds the parents slot by slot, and fails when a later list is shorter
+      const weightDistribution = {};
+      const weightDistributionFails = [];
+      const unitTypes = new Set();
+      for (const settings of parentSettings) {
+        for (const unitType of Object.keys(settings.weightDistribution || {})) unitTypes.add(unitType);
+        for (const unitType of settings.weightDistributionFails || []) unitTypes.add(String(unitType));
+      }
+      for (const unitType of unitTypes) {
+        let sum = [];
+        let fails = false;
+        for (const settings of parentSettings) {
+          if ((settings.weightDistributionFails || []).map(String).includes(unitType)) { fails = true; break; }
+          const distribution = (settings.weightDistribution || {})[unitType];
+          if (!distribution) continue;
+          if (sum.length === 0) { sum = distribution.slice(); continue; }
+          if (distribution.length < sum.length) { fails = true; break; }
+          sum = sum.map((value, slot) => value + distribution[slot]);
+        }
+        if (fails) weightDistributionFails.push(Number(unitType));
+        else if (sum.length) weightDistribution[unitType] = sum;
+      }
+      settingsByEra[String(era)] = {
+        pctSalvage: null, salvage: {}, omniMargin: 0, techMargin: 0, upgradeMargin: 0, pctTech, weightDistribution,
+        ...(weightDistributionFails.length ? { weightDistributionFails } : {}),
+      };
+    }
+    return settingsByEra;
+  }
+
+  /** Problems that stop a definition being used, as sentences; empty when it is fine. */
+  function customFactionProblems(definition) {
+    const problems = [];
+    if (!definition.key) problems.push('Give it a code.');
+    else if (!CUSTOM_KEY_PATTERN.test(definition.key)) problems.push('The code can only hold letters, digits, dots, dashes and underscores, with no spaces.');
+    else if (factionByKey.has(definition.key) && !customFactions.has(definition.key)) problems.push(`${definition.key} is already a faction in MegaMek. Pick a code of your own.`);
+    if (!definition.name) problems.push('Give it a name.');
+    for (const parentKey of definition.fallBackFactions) {
+      if (!factionByKey.has(parentKey)) problems.push(`There is no faction with the code ${parentKey} to borrow from.`);
+      else if (parentKey === definition.key) problems.push('A faction cannot borrow from itself.');
+    }
+    for (const range of definition.yearsActive) {
+      if (range.end && range.start && range.end < range.start) problems.push(`The years ${range.start} to ${range.end} run backwards.`);
+    }
+    return problems;
+  }
+
+  /** Builds the faction in the shape of an inputs.factions entry. */
+  function buildCustomFaction(definition) {
+    const parents = definition.fallBackFactions.map((parentKey) => factionByKey.get(parentKey)).filter(Boolean);
+    const ratingSystem = customRatingSystem(definition);
+    const activeYears = definition.yearsActive.length
+      ? definition.yearsActive.map((range) => [range.start || 0, range.end || 9999])
+      : [[0, 9999]];
+    return {
+      key: definition.key, name: definition.name, namesByYear: {}, aliasesByYear: {},
+      ratingLevels: definition.ratingLevels.slice(), ratingSystem, parents: definition.fallBackFactions.slice(),
+      clan: definition.tags.includes('CLAN'), periphery: definition.tags.includes('PERIPHERY'), minor: definition.tags.includes('MINOR'),
+      activeYears, eras: inheritedEraSettings(parents, ratingSystem.length), custom: true,
+    };
+  }
+
+  /** Puts a custom faction into this tab, replacing one with the same code. Returns its problems, empty on success. */
+  function addCustomFaction(definition, fromFile) {
+    const problems = customFactionProblems(definition);
+    if (problems.length) return problems;
+    const faction = buildCustomFaction(definition);
+    const existingIndex = inputs.factions.findIndex((entry) => entry.key === faction.key);
+    if (existingIndex >= 0) inputs.factions[existingIndex] = faction; else inputs.factions.push(faction);
+    factionByKey.set(faction.key, faction);
+    base.addFaction(faction);
+    work.addFaction(faction);
+    customFactions.set(faction.key, { definition, fromFile });
+    return [];
+  }
+
+  /** Takes a custom faction out of this tab, with every test edit that names it. */
+  function removeCustomFaction(key) {
+    suspendGamePreview();
+    for (const [editId, edit] of [...edits]) {
+      if (edit.faction !== key) continue;
+      work.setCode(edit.level, edit.era, edit.index, edit.faction, null);
+      edits.delete(editId);
+    }
+    for (const level of ['model', 'chassis']) state.extraRows[level] = state.extraRows[level].filter((row) => row !== key);
+    base.removeFaction(key);
+    work.removeFaction(key);
+    factionByKey.delete(key);
+    const index = inputs.factions.findIndex((entry) => entry.key === key);
+    if (index >= 0) inputs.factions.splice(index, 1);
+    customFactions.delete(key);
+    state.historyFactions = state.historyFactions.filter((picked) => picked !== key);
+    if (state.faction === key) state.faction = 'FS';
+  }
+
+  /** The form's fields as a definition, in the same shape parseFactionYaml gives. */
+  function readCustomFactionForm() {
+    const splitList = (text) => text.split(/[,;]/).map((part) => part.trim()).filter(Boolean);
+    const start = Number($('cf-start').value) || 0;
+    const end = Number($('cf-end').value) || 0;
+    const tags = [$('cf-group').value];
+    if ($('cf-minor').checked) tags.push('MINOR');
+    if ($('cf-playable').checked) tags.push('PLAYABLE');
+    return {
+      key: $('cf-key').value.trim(), name: $('cf-name').value.trim(),
+      yearsActive: start || end ? [{ start: start || firstYear(), end: end || 0 }] : [],
+      tags, ratingLevels: splitList($('cf-ratings').value), fallBackFactions: splitList($('cf-parents').value).map((code) => parseFactionInput(code) || code),
+    };
+  }
+
+  /** Fills the form from a definition, so a loaded file can be read over before it is used. */
+  function fillCustomFactionForm(definition) {
+    $('cf-key').value = definition.key;
+    $('cf-name').value = definition.name;
+    const range = definition.yearsActive[0] || {};
+    $('cf-start').value = range.start || '';
+    $('cf-end').value = range.end || '';
+    const group = ['CLAN', 'PERIPHERY', 'DEEP_PERIPHERY'].find((tag) => definition.tags.includes(tag)) || 'IS';
+    $('cf-group').value = group;
+    $('cf-minor').checked = definition.tags.includes('MINOR');
+    $('cf-playable').checked = definition.tags.includes('PLAYABLE');
+    $('cf-ratings').value = definition.ratingLevels.join(', ');
+    $('cf-parents').value = definition.fallBackFactions.join(', ');
+  }
+
+  /** What a custom faction borrows and lacks, in words, for its row in the list. */
+  function customFactionSummary(key) {
+    const faction = factionByKey.get(key);
+    const parentText = faction.parents.length
+      ? `borrows unit codes, the weight mix and tech shares from ${faction.parents.join(' + ')}`
+      : 'has no parent, so it fields only units you give it codes for';
+    return `${parentText}; ratings ${faction.ratingSystem.join(' / ') || 'none'}; no salvage.`;
+  }
+
+  function renderCustomFactions() {
+    const rows = [...customFactions.entries()].map(([key, entry]) => `<li><span><strong>${esc(factionByKey.get(key).name)} (${esc(key)})</strong>`
+      + ` ${entry.fromFile ? '<span class="ratx-hint">from your file</span>' : ''} <span class="ratx-hint">${esc(customFactionSummary(key))}</span></span>`
+      + `<span class="ratx-cf-actions"><button type="button" class="ratx-button-quiet" data-cf-edit="${esc(key)}">Edit</button>`
+      + `<button type="button" class="ratx-button-quiet" data-cf-download="${esc(key)}">Download .yml</button>`
+      + `<button type="button" class="ratx-button-quiet" data-cf-remove="${esc(key)}">Remove</button></span></li>`);
+    $('cf-list').innerHTML = rows.join('');
+    $('cf-list').hidden = rows.length === 0;
+    const openLabel = customFactions.size ? `Custom factions (${customFactions.size})` : '+ Custom faction';
+    $('cf-open').textContent = openLabel;
+    for (const button of document.querySelectorAll('[data-cf-open]')) button.textContent = openLabel;
+  }
+
+  /** Hands the browser a .yml to save; nothing leaves the machine. */
+  function downloadText(fileName, text) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text], { type: 'text/yaml' }));
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
   // ---------------------------------------------------------------- view: roll table
@@ -2077,6 +2382,72 @@
       catch { $('ratx-status').textContent = 'Could not reach the clipboard. Select the text and copy it by hand.'; }
     });
     $('ratx-game-preview').addEventListener('change', (event) => { state.gamePreview = event.target.checked; render(); });
+
+    // Custom factions
+    const showCustomFactionMessage = (lines, isProblem) => {
+      $('cf-problems').hidden = lines.length === 0;
+      $('cf-problems').classList.toggle('is-ok', !isProblem);
+      $('cf-problems').innerHTML = lines.map((line) => `<span>${esc(line)}</span>`).join('');
+    };
+    const useCustomFaction = (definition, fromFile) => {
+      const problems = addCustomFaction(definition, fromFile);
+      if (problems.length) { showCustomFactionMessage(problems, true); return; }
+      state.faction = definition.key;
+      showCustomFactionMessage([`${definition.name} (${definition.key}) is in use in this tab. Pick a unit and give it codes for ${definition.key} in the test weights editor.`], false);
+      renderCustomFactions();
+      render();
+    };
+    const setCustomFactionPanel = (open) => {
+      $('cf-panel').hidden = !open;
+      $('cf-open').setAttribute('aria-expanded', String(open));
+      if (open) { renderCustomFactions(); $('cf-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+    };
+    $('cf-open').addEventListener('click', () => setCustomFactionPanel($('cf-panel').hidden));
+    // The Unit across years view hides the Faction field, so its own Factions panel carries a second way in
+    for (const button of document.querySelectorAll('[data-cf-open]')) {
+      button.addEventListener('click', () => setCustomFactionPanel($('cf-panel').hidden));
+    }
+    $('cf-close').addEventListener('click', () => setCustomFactionPanel(false));
+    $('cf-file').addEventListener('change', async (event) => {
+      const file = event.target.files[0];
+      event.target.value = ''; // so loading the same file again still fires
+      if (!file) return;
+      const text = await file.text();
+      const definition = parseFactionYaml(text);
+      fillCustomFactionForm(definition);
+      useCustomFaction(definition, { fileName: file.name, text });
+    });
+    $('cf-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      useCustomFaction(readCustomFactionForm(), null);
+    });
+    $('cf-download').addEventListener('click', () => {
+      const definition = readCustomFactionForm();
+      const problems = customFactionProblems(definition);
+      if (problems.length) { showCustomFactionMessage(problems, true); return; }
+      downloadText(`${definition.key}.yml`, factionYaml(definition));
+      showCustomFactionMessage([`Saved ${definition.key}.yml. Put it in data/universe/factions in your user files directory.`], false);
+    });
+    $('cf-clear').addEventListener('click', () => { $('cf-form').reset(); showCustomFactionMessage([], false); });
+    $('cf-list').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-cf-edit], [data-cf-download], [data-cf-remove]');
+      if (!button) return;
+      const key = button.dataset.cfEdit || button.dataset.cfDownload || button.dataset.cfRemove;
+      const entry = customFactions.get(key);
+      if (button.dataset.cfEdit) {
+        fillCustomFactionForm(entry.definition);
+        if (entry.fromFile) showCustomFactionMessage(['Saving from the form makes a new file with only these fields. Your own file keeps its other lines (leaders, colours, camos).'], false);
+      } else if (button.dataset.cfDownload) {
+        // A loaded file goes back exactly as it came in; a typed one is written from the form
+        if (entry.fromFile) downloadText(entry.fromFile.fileName, entry.fromFile.text);
+        else downloadText(`${key}.yml`, factionYaml(entry.definition));
+      } else {
+        removeCustomFaction(key);
+        showCustomFactionMessage([`Removed ${key} and its test edits from this tab.`], false);
+        renderCustomFactions();
+        render();
+      }
+    });
     $('ratx-edits-reset').addEventListener('click', () => { previewApplied.clear(); edits.clear(); work.resetEdits(); render(); });
     $('ratx-edits-list').addEventListener('click', (event) => {
       const button = event.target.closest('[data-undo]');
