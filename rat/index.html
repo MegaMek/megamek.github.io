@@ -37,9 +37,17 @@ scripts:
     <div class="ratx-edits-actions">
       <button type="button" class="ratx-button-quiet" id="ratx-edits-show">Show changes</button>
       <button type="button" class="ratx-button-quiet" id="ratx-edits-copy">Copy as list</button>
+      <button type="button" class="ratx-button-quiet" id="ratx-export-show" aria-expanded="false" aria-controls="ratx-export">Export to unit files</button>
       <button type="button" class="ratx-button" id="ratx-edits-reset">Reset all</button>
     </div>
+    <label class="ratx-check ratx-preview-check" title="A unit-file line on a canon unit also sets its chassis code for the factions it names. Tick this to make every number on the page show that, as MegaMek will load it.">
+      <input type="checkbox" id="ratx-game-preview"> Preview as the game loads the exported unit files <span class="ratx-hint" id="ratx-preview-count"></span>
+    </label>
     <ul class="ratx-edits-list" id="ratx-edits-list" hidden></ul>
+    <section class="ratx-export" id="ratx-export" aria-label="Export to unit files" hidden>
+      <p class="ratx-help">Each model you changed, as lines to paste into its unit file. Year ranges follow the era files, so the game reads the same codes you tested.</p>
+      <div id="ratx-export-body"></div>
+    </section>
   </div>
 
   <!-- Shared filters -->
@@ -204,6 +212,14 @@ scripts:
     <div class="ratx-panel">
       <div class="ratx-hchart-head">
         <h2 id="h-heading">Chance per roll by year</h2>
+        <label class="ratx-inline ratx-check-small ratx-hstyle" id="h-style-box" hidden title="Lines: each variant on its own. Stacked: the variants piled up, so the top edge is the whole chassis. Stacked share: the pile stretched to 100%, so each band is that variant's share of the chassis.">
+          Chart
+          <select id="h-style">
+            <option value="lines">Lines</option>
+            <option value="stacked">Stacked</option>
+            <option value="share">Stacked share (%)</option>
+          </select>
+        </label>
         <label class="ratx-check ratx-check-small" id="h-combine-box" hidden title="One chart instead of one per faction. Each line is the average chance across the ticked factions; a faction that never rolls it counts as zero.">
           <input type="checkbox" id="h-combine"> Combine into one chart
         </label>

@@ -92,7 +92,7 @@
     view: 'table', year: 3151, faction: 'IS', unitType: 0, ratings: ['C'], query: '', showAll: false,
     weights: [], motives: null, network: 0, roles: [], strictness: 2, editing: null, extraRows: { model: [], chassis: [] },
     showCommands: false, historyFactions: ['FS', 'LA', 'DC', 'CC', 'FWL'], historySubjects: ['Atlas AS7-D'],
-    historySameScale: true, historyCombine: false, historyOpenGroups: new Set(),
+    historySameScale: true, historyCombine: false, historyStyle: 'lines', gamePreview: false, historyOpenGroups: new Set(),
   };
 
   // ---------------------------------------------------------------- loading
@@ -226,6 +226,7 @@
     if (params.has('unit')) state.historySubjects = params.get('unit').split('~').map((name) => name.trim()).filter(Boolean).slice(0, MAX_SUBJECTS);
     state.historySameScale = params.get('hs') !== '0';
     state.historyCombine = params.get('hc') === '1';
+    state.historyStyle = ['stacked', 'share'].includes(params.get('hst')) ? params.get('hst') : 'lines';
     if (params.has('hf')) state.historyFactions = parseFactionList(params.get('hf'), Infinity);
     if (params.has('cf')) $('c-factions').value = params.get('cf');
     // edit=<unit name> opens that unit's code editor, so other pages can link straight to it
@@ -254,7 +255,7 @@
     if (state.roles.length) params.set('roles', state.roles.join(','));
     if (state.strictness !== 2) params.set('s', state.strictness);
     if (state.showCommands) params.set('cmd', '1');
-    if (state.view === 'history') { params.set('unit', state.historySubjects.join('~')); params.set('hf', state.historyFactions.join(',')); if (!state.historySameScale) params.set('hs', '0'); if (state.historyCombine) params.set('hc', '1'); }
+    if (state.view === 'history') { params.set('unit', state.historySubjects.join('~')); params.set('hf', state.historyFactions.join(',')); if (!state.historySameScale) params.set('hs', '0'); if (state.historyCombine) params.set('hc', '1'); if (state.historyStyle !== 'lines') params.set('hst', state.historyStyle); }
     if (state.view === 'compare') params.set('cf', $('c-factions').value);
     if (state.editing !== null && work.models[state.editing]) params.set('edit', work.models[state.editing].key);
     history.replaceState(null, '', `#${params}`);
@@ -537,6 +538,7 @@
   function applyEdit(level, era, index, faction, value) {
     const code = value.trim();
     if (code && !CODE_PATTERN.test(code)) throw new Error(`"${code}" is not an availability code. Use a number such as 6, 7+, 5-, 4:3055 or !A:6!B:4.`);
+    suspendGamePreview();
     work.setCode(level, era, index, faction, code || null);
     const key = editKey(level, era, index, faction);
     const before = originalCode(level, era, index, faction);
@@ -552,8 +554,196 @@
   function refreshEditsBanner() {
     $('ratx-edits').hidden = edits.size === 0;
     $('ratx-edits-count').textContent = `${edits.size} test edit${edits.size === 1 ? '' : 's'} active`;
+    $('ratx-game-preview').checked = state.gamePreview;
+    $('ratx-preview-count').textContent = state.gamePreview
+      ? `· ${previewApplied.size} chassis code${previewApplied.size === 1 ? '' : 's'} changed by the preview`
+      : '';
     $('ratx-edits-list').innerHTML = [...edits.values()].map((edit) =>
       `<li><span>${esc(editLabel(edit))}</span> <button type="button" class="ratx-button-quiet" data-undo="${esc(editKey(edit.level, edit.era, edit.index, edit.faction))}">Undo</button></li>`).join('');
+  }
+
+  // ---------------------------------------------------------------- export to unit files
+  // MegaMek reads Force Generator availability from a unit's own file (megamek #8514): "availability:3050-3059 FS:7"
+  // in a .mtf, or the same codes in an <availability> block in a .blk. The loader works era by era: a line covering an
+  // era replaces that era's codes for the factions it names, and other eras keep canon. On a canon unit it replaces the
+  // CHASSIS code for those factions too, with the same value (UnitFileAvailabilityLoader.addChassisAvailability). The
+  // editor here sets model and chassis codes apart, so a pasted line can do more than the edit did. The game preview
+  // applies those chassis codes, so the charts show what the pasted file really does.
+
+  const previewApplied = new Map(); // editKey of a chassis cell -> { era, index, faction, prior } while the preview is on
+
+  /** An era's last year, the year before the next era starts; {@code null} for the last era, which never ends. */
+  const eraLastYear = (era) => { const next = nextEraAfter(era); return next === null ? null : next - 1; };
+
+  /** A code with its faction in front, as a unit file wants it: FS:7, FS:5+:3055, or FS!A:6!B:4. */
+  const unitFileCode = (faction, code) => (code.startsWith('!') ? `${faction}${code}` : `${faction}:${code}`);
+
+  /** The plain number in a code such as 7, 7+ or 5:3055; {@code null} for the per-rating form or no code. */
+  function codeNumber(code) {
+    const match = /^(\d+)/.exec(code || '');
+    return match ? Number(match[1]) : null;
+  }
+
+  /**
+   * The model edits turned into unit-file lines, one entry per unit. Back-to-back eras with the same code for a faction
+   * merge into one range, and factions sharing a range share a line. A removed code has no unit-file form: a unit file
+   * cannot make a faction fall back to its parent's code. Those go in {@code eraFilesOnly}, with every chassis edit.
+   */
+  function unitFileExport() {
+    const byModel = new Map();
+    const eraFilesOnly = [];
+    for (const edit of edits.values()) {
+      if (edit.level !== 'model' || !edit.after) { eraFilesOnly.push(edit); continue; }
+      if (!byModel.has(edit.index)) byModel.set(edit.index, new Map());
+      const byFaction = byModel.get(edit.index);
+      if (!byFaction.has(edit.faction)) byFaction.set(edit.faction, new Map());
+      byFaction.get(edit.faction).set(edit.era, edit.after);
+    }
+    const units = [];
+    for (const [modelIndex, byFaction] of byModel) {
+      const lines = new Map(); // "start-end" -> { start, end, codes: [] }
+      for (const [faction, codeByEra] of byFaction) {
+        let run = null;
+        const closeRun = () => {
+          if (!run) return;
+          const end = eraLastYear(run.lastEra);
+          const range = `${run.start}-${end === null ? '' : end}`;
+          if (!lines.has(range)) lines.set(range, { start: run.start, range, codes: [] });
+          lines.get(range).codes.push(unitFileCode(faction, run.code));
+          run = null;
+        };
+        for (const era of eras()) {
+          const code = codeByEra.get(era);
+          if (code !== undefined && run && run.code === code && nextEraAfter(run.lastEra) === era) { run.lastEra = era; continue; }
+          closeRun();
+          if (code !== undefined) run = { start: era, lastEra: era, code };
+        }
+        closeRun();
+      }
+      const sorted = [...lines.values()].sort((a, b) => a.start - b.start);
+      units.push({ modelIndex, model: work.models[modelIndex], entries: sorted.map((line) => `${line.range} ${line.codes.join(',')}`), byFaction });
+    }
+    return { units, eraFilesOnly };
+  }
+
+  /**
+   * The chassis codes the game sets from the exported lines: each edited model's code for that faction and era. Where
+   * two edited variants of one chassis disagree, the game takes whichever file it loads last; the preview takes the
+   * higher, and the export panel says they disagree.
+   */
+  function derivedChassisCodes() {
+    const derived = new Map();
+    for (const edit of edits.values()) {
+      if (edit.level !== 'model' || !edit.after) continue;
+      const chassisRecord = work.chassisByKey.get(work.models[edit.index].chassisKey);
+      const key = editKey('chassis', edit.era, chassisRecord.index, edit.faction);
+      const existing = derived.get(key);
+      const conflict = Boolean(existing && existing.code !== edit.after);
+      if (!existing || (codeNumber(edit.after) ?? -1) > (codeNumber(existing.code) ?? -1)) {
+        derived.set(key, { era: edit.era, index: chassisRecord.index, faction: edit.faction, code: edit.after, conflict: conflict || (existing && existing.conflict) });
+      } else if (conflict) {
+        existing.conflict = true;
+      }
+    }
+    return derived;
+  }
+
+  /** The chassis code in the work engine as the person left it, ignoring the preview. */
+  function chassisCodeWithoutPreview(era, index, faction) {
+    const applied = previewApplied.get(editKey('chassis', era, index, faction));
+    if (applied) return applied.prior;
+    const found = work.getCodes('chassis', era, index).find((entry) => entry.faction === faction);
+    return found ? found.code : null;
+  }
+
+  /**
+   * Takes the preview's chassis codes out, so the work engine holds only the person's own edits. Anything that reads or
+   * writes codes as an edit calls this first; the next render puts the preview back.
+   */
+  function suspendGamePreview() {
+    for (const applied of previewApplied.values()) work.setCode('chassis', applied.era, applied.index, applied.faction, applied.prior);
+    previewApplied.clear();
+  }
+
+  /** Puts the preview's chassis codes in, or takes them out, so the work engine matches the switch and the edits. */
+  function syncGamePreview() {
+    suspendGamePreview();
+    if (!state.gamePreview) return;
+    for (const [key, cell] of derivedChassisCodes()) {
+      const prior = chassisCodeWithoutPreview(cell.era, cell.index, cell.faction);
+      previewApplied.set(key, { era: cell.era, index: cell.index, faction: cell.faction, prior });
+      work.setCode('chassis', cell.era, cell.index, cell.faction, cell.code);
+    }
+  }
+
+  /** What a pasted line does to the chassis beyond the edit itself, in words, one sentence per faction and range. */
+  function chassisWarnings(unit, derived) {
+    const chassisRecord = work.chassisByKey.get(unit.model.chassisKey);
+    const warnings = [];
+    for (const [faction, codeByEra] of unit.byFaction) {
+      // Back-to-back eras that say the same thing share one sentence, as their lines share one range
+      let run = null;
+      const closeRun = () => {
+        if (!run) return;
+        const end = eraLastYear(run.lastEra);
+        const when = `${run.start}-${end === null ? 'on' : end}`;
+        if (run.conflict) {
+          warnings.push(`${faction} ${when}: other edited ${chassisRecord.name} variants give a different code. The game uses whichever file it loads last.`);
+        }
+        if (run.prior !== run.code) {
+          const before = codeNumber(run.prior);
+          const after = codeNumber(run.code);
+          let effect = '';
+          if (before !== null && after !== null && before !== after) {
+            const factor = 2 ** ((after - before) / 2);
+            effect = factor > 1 ? ` That makes the whole ${chassisRecord.name} about ${factor.toFixed(1)}x as common.` : ` That makes the whole ${chassisRecord.name} about ${(1 / factor).toFixed(1)}x rarer.`;
+          }
+          warnings.push(`${faction} ${when}: also sets the ${chassisRecord.name} chassis to ${run.code} (now ${run.prior || 'none, falls back to a parent faction'}).${effect}`);
+        }
+        run = null;
+      };
+      for (const era of eras()) {
+        const code = codeByEra.get(era);
+        if (code === undefined) { closeRun(); continue; }
+        const derivedCell = derived.get(editKey('chassis', era, chassisRecord.index, faction));
+        const prior = chassisCodeWithoutPreview(era, chassisRecord.index, faction);
+        const conflict = Boolean(derivedCell && derivedCell.conflict);
+        const continues = run && run.code === code && run.prior === prior && run.conflict === conflict && nextEraAfter(run.lastEra) === era;
+        if (continues) { run.lastEra = era; continue; }
+        closeRun();
+        run = { start: era, lastEra: era, code, prior, conflict };
+      }
+      closeRun();
+    }
+    return warnings;
+  }
+
+  function renderExportPanel() {
+    const panel = $('ratx-export');
+    if (panel.hidden) return;
+    const { units, eraFilesOnly } = unitFileExport();
+    const derived = derivedChassisCodes();
+    const html = [];
+    for (const unit of units) {
+      const isMek = inputs.unitTypes[unit.model.unitType] === 'Mek';
+      const text = isMek
+        ? unit.entries.map((entry) => `availability:${entry}`).join('\n')
+        : `<availability>\n${unit.entries.join('\n')}\n</availability>`;
+      const warnings = chassisWarnings(unit, derived);
+      html.push(`<div class="ratx-export-unit"><div class="ratx-export-head"><strong>${esc(unit.model.key)}</strong>`
+        + ` <span class="ratx-hint">paste into the unit's ${isMek ? '.mtf' : '.blk'} file</span>`
+        + `<button type="button" class="ratx-button-quiet" data-copy-export="${unit.modelIndex}">Copy</button></div>`
+        + `<pre class="ratx-export-text" id="ratx-export-${unit.modelIndex}">${esc(text)}</pre>`
+        + (warnings.length ? `<ul class="ratx-export-warn">${warnings.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>` : '')
+        + '</div>');
+    }
+    if (units.length === 0) html.push('<p class="ratx-muted">No model codes changed yet. Only model edits can go in a unit file.</p>');
+    if (eraFilesOnly.length) {
+      html.push('<div class="ratx-export-unit"><strong>Era files only</strong> <span class="ratx-hint">a unit file cannot hold these: chassis edits, and removed codes (a unit file cannot fall back to a parent faction)</span>'
+        + `<ul class="ratx-export-other">${eraFilesOnly.map((edit) => `<li>${esc(editLabel(edit))}</li>`).join('')}</ul></div>`);
+    }
+    html.push('<p class="ratx-help">On a canon unit the line replaces canon for the factions and years it names, and MegaMek logs a [UnitAvailability] line saying so. After pasting: File &rarr; Units &rarr; Rebuild Unit Cache, then restart MegaMek. Details: docs/Customization/RAT and Force Generator Stuff/custom-unit-availability.txt.</p>');
+    $('ratx-export-body').innerHTML = html.join('');
   }
 
   // ---------------------------------------------------------------- view: roll table
@@ -1081,8 +1271,11 @@
       const cells = eras().map((e) => {
         const value = rowsByFaction.get(faction).get(e) || '';
         const edited = edits.has(editKey(level, e, index, faction));
+        // A chassis cell the game preview set is shown but locked: it follows the model edit, not the person
+        const previewed = level === 'chassis' && previewApplied.has(editKey(level, e, index, faction));
         const column = e === era ? ' is-current' : (e === next ? ' is-next' : '');
-        return `<td class="${edited ? 'is-edited' : ''}${column}"><input value="${esc(value)}" size="4" data-level="${level}" data-era="${e}" data-index="${index}" data-faction="${esc(faction)}" aria-label="${esc(`${level} code for ${faction} in ${e}`)}"></td>`;
+        const lock = previewed ? ' readonly title="Set by the game preview from your model edit. Untick the preview to edit this cell."' : '';
+        return `<td class="${edited ? 'is-edited' : ''}${previewed ? ' is-previewed' : ''}${column}"><input value="${esc(value)}" size="4"${lock} data-level="${level}" data-era="${e}" data-index="${index}" data-faction="${esc(faction)}" aria-label="${esc(`${level} code for ${faction} in ${e}`)}"></td>`;
       }).join('');
       return `<tr${highlight}><th scope="row">${esc(faction)}</th>${cells}</tr>`;
     }).join('');
@@ -1242,7 +1435,12 @@
 
   function seriesStyle(index) {
     const colors = SERIES_COLORS.concat(EXTRA_COLORS);
-    return { color: colors[index % colors.length], dash: SERIES_DASHES[Math.floor(index / colors.length) % SERIES_DASHES.length] };
+    const round = Math.floor(index / colors.length);
+    // Fills cannot carry a dash, so on a stacked chart each round of colours is a step fainter instead
+    return {
+      color: colors[index % colors.length], dash: SERIES_DASHES[round % SERIES_DASHES.length],
+      fillOpacity: [0.9, 0.6, 0.4, 0.25][round % 4],
+    };
   }
 
   /**
@@ -1291,6 +1489,7 @@
     $('h-same-scale').checked = state.historySameScale;
     $('h-combine-box').hidden = true;
     $('h-combine').checked = state.historyCombine;
+    $('h-style-box').hidden = true;
     const subjects = [];
     const unknown = [];
     for (const name of state.historySubjects) {
@@ -1416,29 +1615,38 @@
     const subjectText = byVariant ? `${subjects[0].label}, each variant` : subjects.map((s) => s.label).join(' vs ');
     const trimNote = shown.length < years.length ? ` · ${shown[0]}-${shown[shown.length - 1]}, the years it rolls` : '';
     const tableText = combine ? `average of ${factions.length} factions' ${typeName} tables` : `each faction's ${typeName} table`;
-    $('h-heading').textContent = `${subjectText}: chance per roll on ${tableText}${trimNote}${beforeNote()}`;
-    const legendSeries = lineNames.map((name, index) => ({ ...seriesStyle(index), name }));
+    // Stacking only makes sense for the variants of one chassis: they add up to the chassis total
+    const style = byVariant ? state.historyStyle : 'lines';
+    $('h-heading').textContent = style === 'share'
+      ? `${subjects[0].label}: each variant's share of the chassis's rolls on ${tableText}${trimNote}`
+      : `${subjectText}: chance per roll${style === 'stacked' ? ', stacked,' : ''} on ${tableText}${trimNote}${style === 'lines' ? beforeNote() : ''}`;
+    const legendSeries = lineNames.map((name, index) => ({ ...seriesStyle(index), name, area: style !== 'lines' }));
     $('h-legend').innerHTML = legendHtml(legendSeries);
+    $('h-style-box').hidden = !byVariant;
+    $('h-style').value = state.historyStyle;
     $('h-combine-box').hidden = factions.length < 2;
-    $('h-same-scale-box').hidden = combine || charts.length < 2;
+    $('h-same-scale-box').hidden = combine || charts.length < 2 || style === 'share';
+    // A caption's peak is the chassis total when stacked, since that is the top edge of the pile
+    const captionPeak = (series) => (style === 'lines' ? seriesMax(series) : chartPeak(series, 'stacked'));
+    const peakLabel = style === 'lines' ? 'peak' : 'chassis peak';
     if (combine) {
       $('h-chart').className = 'ratx-chart';
       const ratings = factions.map(({ faction, rating }) => `${faction.key} ${rating}`).join(', ');
       $('h-chart').innerHTML = `<p class="ratx-chart-caption">Average of ${esc(factions.map(({ faction }) => faction.key).join(', '))}`
-        + ` <span class="ratx-hint">ratings: ${esc(ratings)}</span></p>${chartSvg(shown, drawn[0].series, seriesMax(drawn[0].series), BIG_CHART)}`;
+        + ` <span class="ratx-hint">ratings: ${esc(ratings)}</span></p>${chartSvg(shown, drawn[0].series, chartPeak(drawn[0].series, style), BIG_CHART, style)}`;
     } else if (charts.length === 0) {
       $('h-chart').className = 'ratx-chart';
       $('h-chart').innerHTML = '<p class="ratx-muted">None of the ticked factions rolls this in these years.</p>';
     } else if (charts.length === 1) {
       $('h-chart').className = 'ratx-chart';
-      $('h-chart').innerHTML = `<p class="ratx-chart-caption">${esc(chartCaption(charts[0], shown))}</p>${chartSvg(shown, charts[0].series, seriesMax(charts[0].series), BIG_CHART)}`;
+      $('h-chart').innerHTML = `<p class="ratx-chart-caption">${esc(chartCaption(charts[0], shown))}</p>${chartSvg(shown, charts[0].series, chartPeak(charts[0].series, style), BIG_CHART, style)}`;
     } else {
       let sharedMax = 0;
-      for (const chart of charts) sharedMax = Math.max(sharedMax, seriesMax(chart.series));
+      for (const chart of charts) sharedMax = Math.max(sharedMax, chartPeak(chart.series, style));
       $('h-chart').className = 'ratx-chart ratx-chart-grid';
       $('h-chart').innerHTML = charts.map((chart) => `<figure class="ratx-small-chart"><figcaption>${esc(chartCaption(chart, shown))}`
-        + ` <span class="ratx-hint">peak ${pct(seriesMax(chart.series))}%</span></figcaption>`
-        + `${chartSvg(shown, chart.series, state.historySameScale ? sharedMax : seriesMax(chart.series), SMALL_CHART)}</figure>`).join('');
+        + ` <span class="ratx-hint">${peakLabel} ${pct(captionPeak(chart.series))}%</span></figcaption>`
+        + `${chartSvg(shown, chart.series, state.historySameScale ? sharedMax : chartPeak(chart.series, style), SMALL_CHART, style)}</figure>`).join('');
     }
     if (missing.length) {
       const names = missing.map(({ faction }) => `${factionName(faction, years[years.length - 1])} (${faction.key})`).join(', ');
@@ -1507,6 +1715,9 @@
   }
 
   function lineSwatch(style) {
+    if (style.area) {
+      return `<svg width="14" height="14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" fill="${style.color}" fill-opacity="${style.fillOpacity}"/></svg>`;
+    }
     return `<svg width="28" height="10" aria-hidden="true"><line x1="1" x2="27" y1="5" y2="5" stroke="${style.color}" stroke-width="3"${style.dash ? ` stroke-dasharray="${style.dash}"` : ''}/></svg>`;
   }
 
@@ -1522,9 +1733,46 @@
     }
   }
 
-  function chartSvg(years, series, peak, layout) {
+  /**
+   * Stacks the series bottom to top, series 0 at the bottom. Each layer is the band between the running total below
+   * it and above it. With share, every year is scaled to 100%, so a band's height is that series' share of the total;
+   * a year where nothing rolls is a gap. Years where the faction does not exist are gaps in every layer.
+   */
+  function stackedLayers(series, share) {
+    const yearCount = series.length ? series[0].points.length : 0;
+    const totals = [];
+    for (let yearIndex = 0; yearIndex < yearCount; yearIndex++) {
+      let total = 0;
+      let exists = false;
+      for (const line of series) {
+        if (line.points[yearIndex] !== null) { total += line.points[yearIndex]; exists = true; }
+      }
+      totals.push(exists && !(share && total === 0) ? total : null);
+    }
+    const running = totals.map((total) => (total === null ? null : 0));
+    return series.map((line) => {
+      const lower = running.slice();
+      for (let yearIndex = 0; yearIndex < yearCount; yearIndex++) {
+        if (running[yearIndex] === null) continue;
+        const value = line.points[yearIndex] || 0;
+        running[yearIndex] += share ? (100 * value) / totals[yearIndex] : value;
+      }
+      return { lower, upper: running.slice() };
+    });
+  }
+
+  /** The top of the y axis a chart needs: the tallest line, or for a stacked chart the tallest total. */
+  function chartPeak(series, style) {
+    if (style === 'share') return 100;
+    if (style !== 'stacked' || series.length === 0) return seriesMax(series);
+    return peakOf(stackedLayers(series, false)[series.length - 1].upper);
+  }
+
+  function chartSvg(years, series, peak, layout, style = 'lines') {
     const { width, height, left, right, top, bottom, font, ticks } = layout;
-    const maxValue = peak > 0 ? peak * 1.1 : 1;
+    const isStacked = style === 'stacked' || style === 'share';
+    let maxValue = peak > 0 ? peak * 1.1 : 1;
+    if (style === 'share') maxValue = 100;
     const x = (year) => left + ((year - years[0]) / Math.max(1, years[years.length - 1] - years[0])) * (right - left);
     const y = (value) => bottom - (value / maxValue) * (bottom - top);
     const parts = [];
@@ -1556,6 +1804,35 @@
       });
       return d;
     };
+    if (isStacked) {
+      // One closed shape per run of years that exist: along the band's top left to right, back along its bottom
+      const area = (lower, upper) => {
+        let d = '';
+        let start = -1;
+        const close = (end) => {
+          if (start < 0) return;
+          for (let i = start; i <= end; i++) d += `${i === start ? 'M' : 'L'}${x(years[i]).toFixed(1)} ${y(upper[i]).toFixed(1)} `;
+          for (let i = end; i >= start; i--) d += `L${x(years[i]).toFixed(1)} ${y(lower[i]).toFixed(1)} `;
+          d += 'Z ';
+          start = -1;
+        };
+        upper.forEach((value, index) => {
+          if (value === null) close(index - 1);
+          else if (start < 0) start = index;
+        });
+        close(upper.length - 1);
+        return d;
+      };
+      const layers = stackedLayers(series, style === 'share');
+      layers.forEach((layer, index) => {
+        const line = series[index];
+        const title = `<title>${esc(line.name)}, peak ${pct(peakOf(line.points))}% per roll</title>`;
+        parts.push(`<g data-series="${index}"><path d="${area(layer.lower, layer.upper)}" fill="${line.color}" fill-opacity="${line.fillOpacity}"`
+          + ` stroke="#1e1e1e" stroke-width="0.6" stroke-linejoin="round">${title}</path></g>`);
+      });
+      const unit = style === 'share' ? 'share of the chassis by year' : 'chance per roll by year, stacked';
+      return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Stacked area chart of each variant's ${unit}. Faint vertical lines mark era files.">${parts.join('')}</svg>`;
+    }
     // Draw the first series last, so the commonest line sits on top
     for (let index = series.length - 1; index >= 0; index--) {
       const line = series[index];
@@ -1622,6 +1899,7 @@
   function render() {
     const token = ++renderToken;
     try {
+      syncGamePreview();
       showFieldsForView();
       $('f-year').value = state.year;
       $('f-year-range').value = state.year;
@@ -1632,6 +1910,7 @@
       refreshRatGenOptions();
       refreshLineage();
       refreshEditsBanner();
+      renderExportPanel();
       if (token !== renderToken) return;
       writeHash();
       if (state.view === 'table') renderTable();
@@ -1751,7 +2030,7 @@
     for (const grid of [$('e-model-grid'), $('e-chassis-grid')]) {
       grid.addEventListener('change', (event) => { if (event.target.matches('input')) commitCell(event.target); });
       grid.addEventListener('keydown', (event) => { if (event.key === 'Enter' && event.target.matches('input')) { event.preventDefault(); commitCell(event.target); } });
-      grid.addEventListener('contextmenu', (event) => { if (event.target.matches('input')) { event.preventDefault(); openCodeEditor(event.target); } });
+      grid.addEventListener('contextmenu', (event) => { if (event.target.matches('input') && !event.target.readOnly) { event.preventDefault(); openCodeEditor(event.target); } });
       grid.addEventListener('mouseover', (event) => { if (event.target.matches('input')) showCodeTip(event.target); });
       grid.addEventListener('mouseout', (event) => { if (event.target.matches('input') && document.activeElement !== event.target) hideCodeTip(); });
       grid.addEventListener('focusin', (event) => { if (event.target.matches('input')) showCodeTip(event.target); });
@@ -1782,10 +2061,26 @@
       try { await navigator.clipboard.writeText(text); $('ratx-status').textContent = 'Copied the list of changes.'; }
       catch { $('ratx-status').textContent = text; }
     });
-    $('ratx-edits-reset').addEventListener('click', () => { edits.clear(); work.resetEdits(); render(); });
+    $('ratx-export-show').addEventListener('click', () => {
+      const panel = $('ratx-export');
+      panel.hidden = !panel.hidden;
+      $('ratx-export-show').setAttribute('aria-expanded', String(!panel.hidden));
+      $('ratx-export-show').textContent = panel.hidden ? 'Export to unit files' : 'Hide export';
+      renderExportPanel();
+    });
+    $('ratx-export').addEventListener('click', async (event) => {
+      const button = event.target.closest('[data-copy-export]');
+      if (!button) return;
+      const text = $(`ratx-export-${button.dataset.copyExport}`).textContent;
+      try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; }
+      catch { $('ratx-status').textContent = 'Could not reach the clipboard. Select the text and copy it by hand.'; }
+    });
+    $('ratx-game-preview').addEventListener('change', (event) => { state.gamePreview = event.target.checked; render(); });
+    $('ratx-edits-reset').addEventListener('click', () => { previewApplied.clear(); edits.clear(); work.resetEdits(); render(); });
     $('ratx-edits-list').addEventListener('click', (event) => {
       const button = event.target.closest('[data-undo]');
       if (!button) return;
+      suspendGamePreview();
       const edit = edits.get(button.dataset.undo);
       work.setCode(edit.level, edit.era, edit.index, edit.faction, edit.before || null);
       edits.delete(button.dataset.undo);
@@ -1806,6 +2101,7 @@
     for (const id of ['h-from', 'h-to']) $(id).addEventListener('change', render);
     $('h-same-scale').addEventListener('change', (event) => { state.historySameScale = event.target.checked; render(); });
     $('h-combine').addEventListener('change', (event) => { state.historyCombine = event.target.checked; render(); });
+    $('h-style').addEventListener('change', (event) => { state.historyStyle = event.target.value; render(); });
     $('h-faction-filter').addEventListener('input', renderHistoryPicker);
     $('h-clear').addEventListener('click', () => { state.historyFactions = []; render(); });
     // Opening a group is kept in state, since every redraw rebuilds the list; the tick-all box in a header does not toggle it
