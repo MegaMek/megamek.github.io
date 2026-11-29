@@ -347,6 +347,25 @@ a.ratx-lineage-step:hover { text-decoration-color: var(--bt-yellow); }
 .ratx-checks .ratx-check { min-height: 32px; font-size: 14px; text-transform: capitalize; }
 .ratx-inline { flex-direction: row; align-items: center; gap: 10px; }
 .ratx .ratx-inline select { width: auto; }
+/* Hover readout: crosshair in the chart, sorted values beside the pointer */
+.ratx-chart .ratx-crosshair { stroke: #cfcfcf; stroke-width: 1; stroke-dasharray: 3 3; }
+.ratx-chart-readout {
+  position: fixed; z-index: 50; pointer-events: none; max-width: min(460px, calc(100vw - 16px));
+  padding: 8px 10px; background: rgba(16, 16, 16, 0.96); border: 1px solid var(--border-color, #555);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); color: #fff; font: 12px/1.35 'Roboto', sans-serif;
+}
+.ratx-chart-readout[hidden] { display: none; }
+.ratx-readout-year { font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-weight: 700; letter-spacing: 0.04em; color: #eaae3f; margin-bottom: 4px; }
+.ratx-chart-readout table { border-collapse: collapse; }
+.ratx-chart-readout td { padding: 1px 6px 1px 0; vertical-align: middle; white-space: nowrap; }
+.ratx-chart-readout td:nth-child(2) { white-space: normal; max-width: 220px; }
+.ratx-chart-readout .ratx-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.ratx-chart-readout .ratx-muted { color: silver; }
+.ratx-readout-total td { border-bottom: 1px solid #444; padding-bottom: 3px; font-weight: 700; }
+
+.ratx-row-actions { white-space: nowrap; }
+.ratx-row-actions .ratx-button-quiet + .ratx-button-quiet { margin-left: 6px; }
+
 /* ---------- Custom factions ---------- */
 .ratx-link-button {
   border: 0; background: none; padding: 0; cursor: pointer; font-size: 11px; color: var(--bt-yellow);

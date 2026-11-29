@@ -50,6 +50,31 @@ scripts:
     </section>
   </div>
 
+  <!-- Unit across years: what to chart comes first, so it sits above the shared filters -->
+  <div class="ratx-panel ratx-filters" id="h-units-panel" data-views="history" hidden>
+    <div class="ratx-field ratx-grow">
+      <label for="h-unit">Units or chassis <span class="ratx-hint">· up to 5; a chassis counts all its variants together</span></label>
+      <div class="ratx-hunit-row">
+        <input id="h-unit" list="h-unit-list" autocomplete="off" placeholder="e.g. Atlas AS7-D, or Mad Cat (Timber Wolf) (all variants)">
+        <button type="button" class="ratx-button-quiet" id="h-add">Add</button>
+      </div>
+      <datalist id="h-unit-list"></datalist>
+      <div id="h-subjects" class="ratx-hsubjects" aria-live="polite"></div>
+    </div>
+    <div class="ratx-field">
+      <label for="h-from">From</label>
+      <input id="h-from" type="number" inputmode="numeric">
+    </div>
+    <div class="ratx-field">
+      <label for="h-to">To</label>
+      <input id="h-to" type="number" inputmode="numeric">
+    </div>
+    <div class="ratx-field">
+      <span class="ratx-label">&nbsp;</span>
+      <button type="button" class="ratx-button" id="h-go">Draw chart</button>
+    </div>
+  </div>
+
   <!-- Shared filters -->
   <section class="ratx-panel ratx-filters" aria-label="Filters" id="ratx-filters" hidden>
     <div class="ratx-field" data-views="table compare">
@@ -239,29 +264,6 @@ scripts:
 
   <!-- View: unit across years -->
   <section id="view-history" class="ratx-view" aria-label="Unit across years" hidden>
-    <div class="ratx-panel ratx-filters">
-      <div class="ratx-field ratx-grow">
-        <label for="h-unit">Units or chassis <span class="ratx-hint">· up to 5; a chassis counts all its variants together</span></label>
-        <div class="ratx-hunit-row">
-          <input id="h-unit" list="h-unit-list" autocomplete="off" placeholder="e.g. Atlas AS7-D, or Mad Cat (Timber Wolf) (all variants)">
-          <button type="button" class="ratx-button-quiet" id="h-add">Add</button>
-        </div>
-        <datalist id="h-unit-list"></datalist>
-        <div id="h-subjects" class="ratx-hsubjects" aria-live="polite"></div>
-      </div>
-      <div class="ratx-field">
-        <label for="h-from">From</label>
-        <input id="h-from" type="number" inputmode="numeric">
-      </div>
-      <div class="ratx-field">
-        <label for="h-to">To</label>
-        <input id="h-to" type="number" inputmode="numeric">
-      </div>
-      <div class="ratx-field">
-        <span class="ratx-label">&nbsp;</span>
-        <button type="button" class="ratx-button" id="h-go">Draw chart</button>
-      </div>
-    </div>
     <div class="ratx-panel ratx-hpicker">
       <div class="ratx-hpicker-head">
         <span class="ratx-label">Factions <span class="ratx-hint" id="h-picked-count"></span></span>
@@ -283,6 +285,15 @@ scripts:
             <option value="share">Stacked share (%)</option>
           </select>
         </label>
+        <label class="ratx-inline ratx-check-small ratx-hstyle" id="h-measure-box" hidden title="Per roll: the chance one roll gives it. Per lance or company: the chance of at least one in 4 or 12 rolls, which is how often a player actually meets it.">
+          Show
+          <select id="h-measure">
+            <option value="roll">Chance per roll</option>
+            <option value="lance">At least one per lance (4 rolls)</option>
+            <option value="company">At least one per company (12 rolls)</option>
+          </select>
+        </label>
+        <span class="ratx-hint" id="h-style-hint" hidden>Pick a chassis, or two or more units, for stacked and per-faction charts.</span>
         <label class="ratx-check ratx-check-small" id="h-combine-box" hidden title="One chart instead of one per faction. Each line is the average chance across the ticked factions; a faction that never rolls it counts as zero.">
           <input type="checkbox" id="h-combine"> Combine into one chart
         </label>
