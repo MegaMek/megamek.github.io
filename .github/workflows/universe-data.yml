@@ -1,0 +1,53 @@
+name: Update Universe Explorer data
+
+# Rebuilds rat/data/universe from MegaMek/mm-data: the faction, command and diplomacy files in one bundle, plus the
+# faction logos and era badges. The script only rewrites what changed, so most runs commit nothing.
+
+on:
+  schedule:
+    - cron: "17 8 * * *"
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "universe-data"
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the website
+        uses: actions/checkout@v7
+
+      - name: Checkout mm-data
+        uses: actions/checkout@v7
+        with:
+          repository: MegaMek/mm-data
+          path: incoming-mm-data
+          sparse-checkout: |
+            data/universe/factions
+            data/universe/commands
+            data/universe/factionDiplomacy
+            data/images/universe
+
+      - name: Build the bundle
+        id: build
+        run: |
+          python3 -m pip install --quiet pyyaml
+          commit=$(git -C incoming-mm-data rev-parse HEAD)
+          python3 .github/scripts/build_universe_data.py incoming-mm-data rat/data/universe "$commit" | tee build.log
+          tail -n 1 build.log >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Commit updated data
+        if: steps.build.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rat/data/universe
+          git commit -m "Update Universe Explorer data from mm-data ${{ steps.build.outputs.commit }}"
+          git push
