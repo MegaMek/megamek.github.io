@@ -83,7 +83,17 @@ below also put their saves online, so you can download a copy:
 |blackhearts.megamek.games|[Download saves](https://blackhearts.megamek.games/backup/)|
 |hells-horses.megamek.games|[Download saves](https://hells-horses.megamek.games/backup/)|
 |wolverines.megamek.games|[Download saves](https://wolverines.megamek.games/backup/)|
-|megamek.lynxx-it.de|[Download saves](https://megamek.lynxx-it.de/backup/), one folder per port|
+|megamek.lynxx-it.de port 2346|[Download saves](https://megamek.lynxx-it.de/backup/2346/)|
+|megamek.lynxx-it.de port 2348|[Download saves](https://megamek.lynxx-it.de/backup/2348/)|
+|megamek.lynxx-it.de port 2350|[Download saves](https://megamek.lynxx-it.de/backup/2350/)|
+|megamek.lynxx-it.de port 2352|[Download saves](https://megamek.lynxx-it.de/backup/2352/)|
+|megamek.lynxx-it.de port 2354|[Download saves](https://megamek.lynxx-it.de/backup/2354/)|
+|megamek.lynxx-it.de port 2356|[Download saves](https://megamek.lynxx-it.de/backup/2356/)|
+|megamek.lynxx-it.de port 2358|[Download saves](https://megamek.lynxx-it.de/backup/2358/)|
+|megamek.lynxx-it.de port 2360|[Download saves](https://megamek.lynxx-it.de/backup/2360/)|
+|megamek.lynxx-it.de port 2362|[Download saves](https://megamek.lynxx-it.de/backup/2362/)|
+|megamek.lynxx-it.de port 2364|[Download saves](https://megamek.lynxx-it.de/backup/2364/)|
+|megamek.lynxx-it.de port 2366|[Download saves](https://megamek.lynxx-it.de/backup/2366/)|
 {: .table .table-sm .table-striped .server-table}
 
 On the MegaMek Team servers, saves older than 30 days move to the `archive` folder, and saves from earlier
