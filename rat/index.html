@@ -119,7 +119,7 @@ scripts:
       <select id="f-type"></select>
     </div>
     <fieldset class="ratx-field" data-views="table history">
-      <legend>Equipment rating <span class="ratx-hint" data-views="table">· pick one or more</span><span class="ratx-hint" data-views="history">· each faction uses the matching level on its own scale</span></legend>
+      <legend>Equipment rating <span class="ratx-hint" data-views="table">· pick one or more</span><span class="ratx-hint" data-views="history">· pick one or more; each faction uses the matching level on its own scale</span></legend>
       <div class="ratx-pills" id="f-ratings"></div>
     </fieldset>
     <div class="ratx-field ratx-grow" data-views="table">
@@ -364,14 +364,12 @@ scripts:
       <div class="ratx-cu-add">
         <fieldset class="ratx-group">
           <legend>Add your own unit</legend>
-          <p class="ratx-help">Paste the unit's .mtf or .blk file, or load it, and the boxes below fill in. The file is read in your browser and never uploaded. Check the boxes, then add it.</p>
+          <p class="ratx-help">Load the unit's .mtf or .blk file and the boxes below fill in, or fill them in by hand. The file is read in your browser and never uploaded. Check the boxes, then add it.</p>
           <div class="ratx-cf-load">
             <label class="ratx-button-quiet ratx-file-button" for="cu-file">Load a .mtf or .blk</label>
             <input type="file" id="cu-file" accept=".mtf,.blk,text/plain" class="ratx-visually-hidden">
-            <span class="ratx-hint">or paste it here</span>
+            <span class="ratx-hint">fills in the boxes below</span>
           </div>
-          <label for="cu-paste" class="ratx-label">Unit file text</label>
-          <textarea id="cu-paste" rows="4" spellcheck="false" placeholder="Paste the whole unit file here" aria-label="Unit file text"></textarea>
           <form class="ratx-cf-form" id="cu-form" novalidate>
             <div class="ratx-field ratx-grow">
               <label for="cu-chassis">Chassis</label>

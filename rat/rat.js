@@ -414,7 +414,7 @@
     const available = ratingsFor(faction);
     state.ratings = state.ratings.filter((rating) => available.includes(rating));
     if (state.ratings.length === 0) state.ratings = [middleRating(faction)];
-    const multi = state.view === 'table';
+    const multi = state.view === 'table' || state.view === 'history';
     if (!multi && state.ratings.length > 1) state.ratings = [state.ratings[0]];
     $('f-ratings').innerHTML = available.map((rating) =>
       `<button type="button" class="ratx-pill" data-rating="${esc(rating)}" aria-pressed="${state.ratings.includes(rating)}">${esc(rating)}</button>`).join('')
@@ -1931,7 +1931,7 @@
     'f-faction': 'Whose table to roll on. Type a name or code. A faction with no code of its own for a unit falls back to its parent faction, then to a general table.',
     'f-show-commands': 'Also list commands and other sub-factions, such as FWL.MM. Typing a command\'s exact code finds it either way.',
     'f-type': 'Which kind of unit the table holds: Meks, vehicles, aerospace fighters and so on. Each type is its own table.',
-    'f-ratings': 'The force\'s equipment rating. Higher ratings get more advanced designs. Factions use different scales: C in the Inner Sphere matches Second Line for a Clan.',
+    'f-ratings': 'The force\'s equipment rating. Higher ratings get more advanced designs. Factions use different scales: C in the Inner Sphere matches Second Line for a Clan. Pick several to see each one side by side on the Roll table, or blended into one average line on Unit across years.',
     'f-query': 'Show only units whose chassis or model contains this text. It hides rows; it does not change any odds.',
     'f-ratgen': 'The same filters the RAT Generator has in MegaMek and MekHQ. They change which units the table holds, so they change every chance on the page.',
     'f-weights-box': 'Keep only these weight classes. None ticked means every class. With two or more, MegaMek rebalances to the faction\'s usual weight mix.',
@@ -1987,7 +1987,6 @@
     'uc-relation': 'How the diplomacy files tie this faction to the employer in that year. No tie means its tickets are just its systems.',
     'uc-covert': 'Tick for a contract run in secret. It only changes the sum for an ally, which then gets 1 ticket instead of none.',
     // Custom data: units
-    'cu-paste': 'Paste the whole text of a unit file, .mtf or .blk. The boxes below fill in from it. It is read in your browser and never uploaded.',
     'cu-chassis': 'The design\'s name. Use a canon chassis name, such as Atlas, to make your own variant of it; a new name starts a new design.',
     'cu-model': 'The variant\'s own name, such as GRM-1A. Chassis and model together must not match a canon unit.',
     'cu-type': 'Which table it rolls on. A Mek uses a .mtf file; everything else uses a .blk.',
@@ -2537,21 +2536,32 @@
 
   /**
    * Each model's chance per roll on one faction's table, year by year; {@code null} in years the faction does not
-   * exist. One table look-up per year serves every model asked about.
+   * exist. One table look-up per year and rating serves every model asked about.
+   *
+   * @param rating one rating, or a list of them: with several, each year is the average of their chances, as the
+   *               Roll table's Blended column works it out
    */
   function factionPoints(engine, factionKey, rating, years, unitType, modelIndexes) {
     const faction = factionByKey.get(factionKey);
+    const ratings = Array.isArray(rating) ? rating : [rating];
     const points = modelIndexes.map(() => []);
     for (const year of years) {
       if (!isActive(faction, year)) {
         for (const list of points) list.push(null);
         continue;
       }
-      const units = chances(engine.findTable(tableParams(factionKey, rating, year, unitType))).units;
-      modelIndexes.forEach((modelIndex, i) => points[i].push(units.get(modelIndex) || 0));
+      const totals = modelIndexes.map(() => 0);
+      for (const oneRating of ratings) {
+        const units = chances(engine.findTable(tableParams(factionKey, oneRating, year, unitType))).units;
+        modelIndexes.forEach((modelIndex, i) => { totals[i] += units.get(modelIndex) || 0; });
+      }
+      modelIndexes.forEach((modelIndex, i) => points[i].push(totals[i] / ratings.length));
     }
     return points;
   }
+
+  /** "rating C", or "ratings C + B, blended" for several. */
+  const ratingText = (rating) => (Array.isArray(rating) && rating.length > 1 ? `ratings ${rating.join(' + ')}, blended` : `rating ${rating}`);
 
   /** Adds several year-by-year lists together, keeping {@code null} where the faction does not exist. */
   function sumPoints(lists) {
@@ -2623,9 +2633,15 @@
     for (let year = from; year <= to; year++) years.push(year);
     const selected = factionByKey.get(state.faction);
     const typeName = inputs.unitTypes[unitType];
+    // Each picked rating, on each faction's own scale. Two picks can land on the same level of a shorter scale
     const factions = keys.map((key) => {
       const faction = factionByKey.get(key);
-      return { faction, rating: equivalentRating(faction, state.ratings[0], selected ? selected.ratingSystem : []) };
+      const rating = [];
+      for (const picked of state.ratings) {
+        const matching = equivalentRating(faction, picked, selected ? selected.ratingSystem : []);
+        if (!rating.includes(matching)) rating.push(matching);
+      }
+      return { faction, rating };
     });
     $('ratx-title').textContent = `${sameType.map((subject) => subject.label).join(', ')} across years`;
 
@@ -2654,7 +2670,7 @@
       const before = hasChanges() ? factionPoints(base, faction.key, rating, years, unitType, subject.models)[0] : null;
       everyFaction.push({ series: [{ ...seriesStyle(0), name: subject.label, shortName: subject.label, points, before }] });
       if (peakOf(points) === 0 && peakOf(before) === 0) { missing.push(faction); continue; }
-      const name = `${factionName(faction, lastYearShown)} (${faction.key}) · rating ${rating}`;
+      const name = `${factionName(faction, lastYearShown)} (${faction.key}) · ${ratingText(rating)}`;
       // A general table is the fallback for factions with no codes of their own, not one a faction rolls on, so it is a
       // grey reference line drawn underneath and takes no faction colour
       if (GENERAL_FACTIONS.has(faction.key)) baselines.push({ ...BASELINE_STYLE, name: `${name} · baseline`, shortName: faction.key, points, before });
@@ -2793,7 +2809,10 @@
   /** The ratings in use, counted: "Second Line x26, C x5, Solahma x1". */
   function ratingSummary(factions) {
     const counts = new Map();
-    for (const { rating } of factions) counts.set(rating, (counts.get(rating) || 0) + 1);
+    for (const { rating } of factions) {
+      const text = rating.join(' + ');
+      counts.set(text, (counts.get(text) || 0) + 1);
+    }
     return [...counts.entries()].sort((first, second) => second[1] - first[1])
       .map(([rating, count]) => (factions.length === 1 ? rating : `${rating} x${count}`)).join(', ');
   }
@@ -2865,7 +2884,7 @@
   /** The heading's words for what the lines measure. */
   const measureLabel = (style) => (style === 'lines' ? MEASURES[state.historyMeasure].label : 'chance per roll');
 
-  const chartCaption = (chart, years) => `${factionName(chart.faction, years[years.length - 1])} (${chart.faction.key}) · rating ${chart.rating}`
+  const chartCaption = (chart, years) => `${factionName(chart.faction, years[years.length - 1])} (${chart.faction.key}) · ${ratingText(chart.rating)}`
     + (GENERAL_FACTIONS.has(chart.faction.key) ? ' · general fallback table' : '');
   const beforeNote = () => (hasChanges() ? ' (thin faint lines: before your changes)' : '');
 
@@ -3183,7 +3202,7 @@
           state.ratings = (previous.length && previous.length < available.length) ? previous : [middleRating(faction)];
         }
       }
-      else if (state.view !== 'table') state.ratings = [rating];
+      else if (state.view !== 'table' && state.view !== 'history') state.ratings = [rating];
       else if (state.ratings.includes(rating)) { if (state.ratings.length > 1) state.ratings = state.ratings.filter((r) => r !== rating); }
       else state.ratings = available.filter((r) => r === rating || state.ratings.includes(r));
       render();
@@ -3362,30 +3381,26 @@
       if (unit.roles.length) found.push('mission roles');
       showCustomUnitMessage(unit.chassis
         ? [`Read ${`${unit.chassis} ${unit.model}`.trim()}${found.length ? `, with its ${found.join(' and ')}` : ''}. Check the boxes, then add it.`]
-        : ['Could not find a chassis name in that text. Fill in the boxes by hand.'], !unit.chassis);
+        : ['Could not find a chassis name in that file. Fill in the boxes by hand.'], !unit.chassis);
     };
     $('cu-file').addEventListener('change', async (event) => {
       const file = event.target.files[0];
       event.target.value = '';
       if (!file) return;
       const text = await file.text();
-      $('cu-paste').value = text;
       readUnitFileText(text);
     });
-    $('cu-paste').addEventListener('input', (event) => { if (event.target.value.trim()) readUnitFileText(event.target.value); });
     $('cu-form').addEventListener('submit', (event) => {
       event.preventDefault();
       const problems = addCustomUnit();
       if (problems.length) { showCustomUnitMessage(problems, true); return; }
       $('cu-form').reset();
-      $('cu-paste').value = '';
       showCustomUnitMessage(['Added. Give it a row for each faction that fields it.'], false);
       render();
       $('cu-editor').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
     $('cu-clear').addEventListener('click', () => {
       $('cu-form').reset();
-      $('cu-paste').value = '';
       parsedUnitExtras = { rows: [], roles: [], movementMode: null };
       showCustomUnitMessage([], false);
       // Also drop the rows added to the unit open below: a canon unit goes back to its canon rows, your own unit to none
