@@ -168,3 +168,33 @@ div.uw-card-head { cursor: default; }
 .uw-row.is-now .uw-bar, .uw-row.is-current .uw-bar { opacity: 1; }
 .uw-bar.is-open { background: linear-gradient(90deg, var(--uw-color) 55%, transparent); }
 
+/* ---------- Contracts ---------- */
+/* Plain lists in this section: the site's icon bullets are turned off and ordinary ones put back */
+.uc-notes li::before, .uc-cards li::before { content: none; margin: 0; padding: 0; }
+/* Notes fill the panel's width in columns, so no line runs too long to read and no side of the box sits empty */
+.uc-notes { margin: 0; padding-left: 22px; line-height: 1.55; column-width: 430px; column-gap: 56px; column-rule: 1px solid #2c2c2c; }
+.uc-notes li { margin: 0 0 8px; break-inside: avoid; }
+ul.uc-notes { list-style: disc; }
+ol.uc-notes { list-style: decimal; }
+#section-contracts .ratx-panel > p { line-height: 1.55; }
+#section-contracts code { font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--bt-yellow); background: none; }
+.ratx h3.uc-sub { margin: 22px 0 8px; font-size: 15px; }
+.uc-cards { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px; }
+.uc-card { padding: 10px 12px 12px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border-color); border-left: 3px solid var(--bt-yellow); }
+.uc-card h3 { margin: 0 0 6px; font-size: 15px; }
+.uc-card p { margin: 0; font-size: 14px; line-height: 1.5; }
+/* The rule tables are short, so they need no minimum width; a coloured edge marks the diplomacy rows */
+.ratx-table.uc-table { min-width: 0; }
+.uc-table td { vertical-align: top; line-height: 1.45; }
+.uc-table td:first-child { white-space: nowrap; }
+.uc-table tr[class^="is-"] td:first-child { border-left: 3px solid var(--uw-color); }
+@media (max-width: 700px) { .uc-table td:first-child { white-space: normal; } }
+/* Try it */
+.uc-result { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.uc-employer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.uc-employer h3 { margin: 0; font-size: 20px; }
+.uc-employer .ratx-eyebrow { margin: 0; }
+.uc-employer button { margin-left: auto; }
+.uc-note { margin: 0; padding: 8px 12px; font-size: 14px; line-height: 1.5; background: rgba(255, 255, 255, 0.045); border-left: 3px solid var(--border-color); }
+.uc-sum { margin: 12px 0 0; padding: 10px 12px; font-size: 15px; line-height: 1.5; background: rgba(0, 0, 0, 0.25); border-left: 3px solid var(--bt-yellow); }
+#section-contracts .ratx-filters .ratx-check { text-transform: none; align-self: center; }

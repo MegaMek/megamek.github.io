@@ -21,6 +21,7 @@ scripts:
       <button type="button" class="ratx-section is-current" data-section="units" aria-current="page">Units</button>
       <button type="button" class="ratx-section" data-section="factions">Factions</button>
       <button type="button" class="ratx-section" data-section="wars">Wars and alliances</button>
+      <button type="button" class="ratx-section" data-section="contracts">Contracts</button>
     </nav>
   </div>
 
@@ -502,6 +503,163 @@ scripts:
         </div>
       </section>
     </div>
+  </div>
+
+  <!-- Section: Contracts. The words are here; universe.js fills the "Try it" panel from the same bundle -->
+  <div class="ratx-section-body" id="section-contracts" hidden>
+    <header class="ratx-header">
+      <div>
+        <p class="ratx-eyebrow">Contracts</p>
+        <h1>How MekHQ picks who hires you, and who you fight</h1>
+        <p class="ratx-sub">MekHQ builds each contract offer in steps. This page covers two of them: the employer and the enemy. Both lean on the faction and diplomacy files shown in the other sections.</p>
+      </div>
+    </header>
+
+    <section class="ratx-panel">
+      <h2>The short version</h2>
+      <ul class="uc-cards">
+        <li class="uc-card"><h3>1. Who hires you</h3><p>MekHQ counts the star systems each faction holds near you. The more it holds, the more likely it is your employer.</p></li>
+        <li class="uc-card"><h3>2. Who you fight</h3><p>The same count, changed by diplomacy. A faction at war with your employer is far more likely. An ally is left out.</p></li>
+        <li class="uc-card"><h3>3. Where</h3><p>A planet is picked last. This page does not cover that step.</p></li>
+      </ul>
+      <p class="ratx-help">Written from the MekHQ 0.51.01 code, read on 29 November 2026. If MekHQ changes, this page is out of date until someone updates it. It covers the contract market only, not scenarios or StratCon.</p>
+    </section>
+
+    <section class="ratx-panel">
+      <h2>Step 1: who hires you</h2>
+      <p>It depends on the kind of unit you run.</p>
+      <ul class="uc-cards">
+        <li class="uc-card"><h3>A mercenary unit</h3><p>MekHQ rolls 2D6 for the kind of employer, then picks a faction to fit. See the table below.</p></li>
+        <li class="uc-card"><h3>A government unit</h3><p>Your own faction is always the employer. The 2D6 roll only changes the flavour text.</p></li>
+        <li class="uc-card"><h3>A pirate unit</h3><p>The offer is a tip from an underworld contact. On a 1 in 12 chance, a real power nearby is secretly paying for the raid.</p></li>
+      </ul>
+
+      <h3 class="uc-sub">The 2D6 employer roll (mercenary units)</h3>
+      <div class="ratx-scroll"><table class="ratx-table uc-table">
+        <thead><tr><th scope="col">2D6</th><th scope="col">Chance</th><th scope="col">Kind of employer</th><th scope="col">Which faction that is</th></tr></thead>
+        <tbody>
+          <tr><td>2</td><td>1 in 36</td><td>Civilian group</td><td>Roll 1D6. 1: rebels. 2 to 5: a militia. 6: a business. See below.</td></tr>
+          <tr><td>3</td><td>2 in 36</td><td>Local planetary government</td><td>A faction that holds the system you are in.</td></tr>
+          <tr><td>4 or 12</td><td>4 in 36</td><td>Mercenary subcontract</td><td>Another mercenary command hires you. A power nearby is paying them.</td></tr>
+          <tr><td>5 or 9</td><td>8 in 36</td><td>Corporation</td><td>A faction tagged <code>CORPORATION</code>. The data has <span id="uc-count-corporation">a few</span>.</td></tr>
+          <tr><td>6</td><td>5 in 36</td><td>Local system owner</td><td>A faction that holds the system you are in.</td></tr>
+          <tr><td>7 or 11</td><td>8 in 36</td><td>Any system owner</td><td>A faction from the area around you.</td></tr>
+          <tr><td>8</td><td>5 in 36</td><td>Noble</td><td>A faction tagged <code>NOBLE</code>. The data has <span id="uc-count-noble">none</span>.</td></tr>
+          <tr><td>10</td><td>3 in 36</td><td>Any planetary government</td><td>A faction from the area around you.</td></tr>
+        </tbody>
+      </table></div>
+      <ul class="uc-notes">
+        <li><strong>A militia</strong> works for a faction that holds the system you are in. <strong>A business</strong> is treated like a corporation. <strong>Rebels</strong> are the Rebels faction, and they fight the faction that holds your system.</li>
+        <li>If nothing fits (no noble faction, or your system has no owner that can hire), MekHQ falls back to a faction from the area around you.</li>
+        <li>A corporation, a noble, a business or a mercenary command usually holds no worlds. So MekHQ also picks a power nearby whose fight the contract is part of. The enemy in Step 2 is that power's enemy, not the corporation's.</li>
+      </ul>
+
+      <h3 class="uc-sub">How "a faction from the area around you" is picked</h3>
+      <ol class="uc-notes">
+        <li>MekHQ looks at every system within the contract search radius of where you are. That is a campaign option. It starts at 800 light years.</li>
+        <li>Each faction gets one point per system it holds there.</li>
+        <li>A faction that sits inside another faction's borders (see <em>Inside another faction</em> in Wars and alliances) gets a share of its host's points: the host's points times the entry's <code>fraction</code>. An entry with no <code>fraction</code> adds nothing.</li>
+        <li>One faction is drawn at random. Each point is one ticket.</li>
+      </ol>
+      <p>These factions get no tickets:</p>
+      <ul class="uc-notes">
+        <li>A faction that does not exist on that date (its <code>yearsActive</code>).</li>
+        <li>A faction whose <code>usesMercenaries</code> key says no for that year. Most Clans are like this.</li>
+        <li>Pirates, rebels, mercenaries and the other catch-all factions (the <code>AGGREGATE</code> tag), single commands, and the mercenary boards.</li>
+        <li>The Republic of the Sphere while it is behind the Fortress walls (late 3135 to 3149).</li>
+      </ul>
+      <p>MekHQ first tries governments that are not Clans. If none is in range, any faction left on the list can be drawn.</p>
+
+      <h3 class="uc-sub">ComStar and the Word of Blake can step in</h3>
+      <ul class="uc-notes">
+        <li><strong>ComStar:</strong> a 1 in 100 chance, from 2788 until ComStar ends, and only on contract types that can be run in secret. You see a corporation as your employer. ComStar is behind it.</li>
+        <li><strong>Word of Blake:</strong> a 1 in 40 chance in the years it exists. It hires you openly.</li>
+        <li>If the employer is rebels, either one stays hidden and just pays the rebels.</li>
+        <li>Government and pirate units never get these.</li>
+      </ul>
+    </section>
+
+    <section class="ratx-panel">
+      <h2>Step 2: who you fight</h2>
+      <p>The contract type decides which rule is used.</p>
+      <div class="ratx-scroll"><table class="ratx-table uc-table">
+        <thead><tr><th scope="col">Contract type</th><th scope="col">The enemy is</th></tr></thead>
+        <tbody>
+          <tr><td>Pirate Hunting</td><td>Pirates. For a Clan employer, the Bandit Caste.</td></tr>
+          <tr><td>Riot Duty</td><td>Rebels.</td></tr>
+          <tr><td>Cadre Duty</td><td>Pirates or rebels, at even odds.</td></tr>
+          <tr><td>Planetary Assault, Relief Duty</td><td>A faction the employer is <strong>at war with</strong>, each one equally likely. It must hold at least one system somewhere. If the employer is in no war, the standard draw is used.</td></tr>
+          <tr><td>Guerrilla Warfare</td><td>A war enemy that now holds a nearby system the employer held 10 years ago. If there is none, any war enemy. If the employer is in no war, the standard draw.</td></tr>
+          <tr><td>Pirate Raid (pirate units)</td><td>The victim: a faction from the area around you, drawn by the same system count as Step 1.</td></tr>
+          <tr><td>Everything else: raids, Garrison Duty, Security Duty, Retainer, Espionage, Sabotage, Assassination, Mole Hunting, Terrorism</td><td>The standard draw.</td></tr>
+        </tbody>
+      </table></div>
+      <p>If the employer is rebels, none of this applies. The enemy is the faction that holds your system.</p>
+
+      <h3 class="uc-sub">The standard draw</h3>
+      <p>Each faction starts with one ticket per system it holds within the search radius, as in Step 1. Then diplomacy changes the count:</p>
+      <div class="ratx-scroll"><table class="ratx-table uc-table">
+        <thead><tr><th scope="col">The faction is</th><th scope="col">What happens to its tickets</th></tr></thead>
+        <tbody>
+          <tr class="is-wars"><td><span class="uw-kind">At war</span> with the employer</td><td>Raised to at least 10, then times 4. So at least 40. It is in the draw even with no systems near you, as long as it holds one somewhere.</td></tr>
+          <tr class="is-rivalries"><td>A <span class="uw-kind">rival</span> of the employer</td><td>Times 2.</td></tr>
+          <tr class="is-alliances"><td>An <span class="uw-kind">ally</span> of the employer</td><td>Left out. Two factions that share an ally count as allies too. A war between them beats the alliance.</td></tr>
+          <tr class="is-neutral"><td>Anyone, when the employer is <span class="uw-kind">neutral</span></td><td>Left out, unless the faction is on the neutral employer's exception list or at war with it.</td></tr>
+          <tr><td>The employer itself</td><td>Left out, unless the data has it at war with itself (a civil war).</td></tr>
+          <tr><td>The Word of Blake, during the Jihad (3068 to early 3079)</td><td>Times 2.</td></tr>
+          <tr><td>A Clan, when the employer is ComStar</td><td>Divided by 12.</td></tr>
+          <tr><td>Not there on that date</td><td>Left out, as in Step 1.</td></tr>
+        </tbody>
+      </table></div>
+      <ul class="uc-notes">
+        <li><strong>Secret contracts.</strong> Raids, Espionage, Sabotage, Assassination, Mole Hunting, Terrorism and Guerrilla Warfare have a 1 in 6 chance to be covert (never for a government unit). A covert contract always uses the standard draw, and allies are put back in with 1 ticket each.</li>
+        <li><strong>A pirate employer</strong> skips diplomacy. Every faction with a system near you gets 1 ticket.</li>
+        <li><strong>Hired guns.</strong> Once the enemy is known, there is a 1 in 10 chance it sends mercenaries instead of its own troops, if that faction uses mercenaries that year.</li>
+        <li>If the draw gives the employer as its own enemy, MekHQ draws again, up to 5 times.</li>
+      </ul>
+    </section>
+
+    <p class="ratx-status" id="uc-status" role="status">Loading diplomacy data…</p>
+    <section class="ratx-panel" id="uc-try" hidden>
+      <div class="ux-panel-title"><h2>Try it: who could this employer send you against?</h2><span class="ratx-hint" id="uc-count"></span></div>
+      <p class="ratx-help">This reads the same diplomacy files as MekHQ and sorts every faction by the Step 2 table. It does not know where your unit is, so it cannot count systems. Use the ticket sum below for that.</p>
+      <div class="ratx-filters">
+        <div class="ratx-field">
+          <label for="uc-year">Year</label>
+          <div class="ratx-year">
+            <input id="uc-year" type="number" inputmode="numeric">
+            <input id="uc-year-range" type="range" aria-label="Year slider">
+          </div>
+        </div>
+        <div class="ratx-field ratx-grow">
+          <label for="uc-employer">Employer</label>
+          <input id="uc-employer" type="search" list="uc-employer-list" autocomplete="off" spellcheck="false" placeholder="A name or code, e.g. Federated Suns or FS">
+          <datalist id="uc-employer-list"></datalist>
+        </div>
+      </div>
+      <div id="uc-result" class="uc-result" aria-live="polite"></div>
+
+      <h3 class="uc-sub">Ticket sum</h3>
+      <p class="ratx-help">Work out one faction's tickets in the standard draw.</p>
+      <div class="ratx-filters">
+        <div class="ratx-field">
+          <label for="uc-systems">Systems it holds near you</label>
+          <input id="uc-systems" type="number" inputmode="numeric" min="0" max="2000" value="12">
+        </div>
+        <div class="ratx-field">
+          <label for="uc-relation">Its tie to the employer</label>
+          <select id="uc-relation">
+            <option value="none">No tie</option>
+            <option value="war" selected>At war</option>
+            <option value="rival">Rival</option>
+            <option value="war-rival">At war and a rival</option>
+            <option value="ally">Ally</option>
+          </select>
+        </div>
+        <label class="ratx-check"><input type="checkbox" id="uc-covert"> Covert contract</label>
+      </div>
+      <p id="uc-sum" class="uc-sum" aria-live="polite"></p>
+    </section>
   </div>
 
   <footer class="ratx-panel ratx-about">
