@@ -56,6 +56,11 @@ user.
 * 1 vCPU
 * 1GB RAM
 * 25G HDD
+* A 64-bit server: Intel/AMD (`amd64`) or ARM (`arm64`)
+* A 2 GB swap file on a 1GB server (the [server tools](https://github.com/MegaMek/megamek-docker-image/tree/master/server-tools) add one)
+* A DNS name pointing at the server (for example `game.example.com`), if you want HTTPS and a saves page
+* Ports 22 (SSH), 80 and 443 (web) and 2346 (the game) open, in your provider's firewall too.
+  Port 2347 stays closed; only the server's own web server uses it.
 
 ### Before you begin
 
