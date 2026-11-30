@@ -46,10 +46,18 @@ user.
 
 ## Server Requirements (recommended for most)
 
-* Ubuntu 24.04 LTS
+* Ubuntu 24.04 LTS (the scripts below are tested on it; other Linux systems are not supported by them)
 * 1 vCPU
 * 1GB RAM
 * 25G HDD
+* A 64-bit server: Intel/AMD (`amd64`) or ARM (`arm64`)
+* A 2 GB swap file on a 1GB server (the [server tools](https://github.com/MegaMek/megamek-docker-image/tree/master/server-tools) add one)
+* A DNS name pointing at the server (for example `game.example.com`), if you want HTTPS and a saves page
+* Ports 22 (SSH), 80 and 443 (web) and 2346 (the game) open, in your provider's firewall too.
+  Port 2347 stays closed; only the server's own web server uses it.
+
+> **Prefer one command?** On a brand-new server, [Quick setup on a new server](#quick-setup-on-a-new-server)
+> below does all of this guide, plus HTTPS, a saves page and a daily restart, in three steps.
 
 ### Before you begin
 
@@ -245,6 +253,49 @@ scripts the MegaMek Team uses: a web page that lists the saves, a daily restart
 when nobody is connected, Ubuntu upgrades, and moving a server from the
 [Installation](install.html) setup to Docker. Its README says which to run and
 in what order.
+
+## Quick setup on a new server
+
+On a fresh Ubuntu 24.04 server with nothing MegaMek on it, three scripts set up
+everything the MegaMek Team's own servers have:
+
+* MegaMek in Docker on the version you choose, with saves, custom data and logs
+  kept on the server, a restart after a reboot, and live-restore
+* HTTPS, and a page that lists the saves at `https://<your server's name>/backup/`
+* a `/status` address the MegaMek websites can read (it answers once MegaMek
+  has the `-statusport` option)
+* the firewall, a daily restart when nobody is playing, and nightly jobs that
+  archive saves at 30 days and delete them at 90
+
+Check the requirements above first: your server's name must already point at
+it in DNS, and ports 80, 443 and 2346 must be open. Log in as your sudo user,
+then download the three scripts:
+
+```bash
+for script in docker-new-server.sh saves-page.sh daily-upkeep.sh; do
+  wget https://raw.githubusercontent.com/MegaMek/megamek-docker-image/master/server-tools/$script
+done
+```
+
+Run them in this order, putting in your server's name and the version your
+players use:
+
+```bash
+sudo bash docker-new-server.sh game.example.com ghcr.io/megamek/megamek:v0.51.01.15
+bash saves-page.sh
+bash daily-upkeep.sh
+```
+
+The first one asks for your sudo password, then certbot asks for an email
+address, for you to accept the Let's Encrypt terms, and whether to redirect web
+traffic to HTTPS (pick redirect). Each script stops with "Nothing was changed"
+if something is not as expected, and all three are safe to run again.
+
+For more memory, put `MEMORY=` in front: `sudo MEMORY=1536m bash
+docker-new-server.sh ...`. To move to a new MegaMek version later, stop and
+remove the container (`sudo docker rm -f megamek`), then start it again with
+[the full run line](#the-full-run-line) and the new version, which keeps the
+same folders.
 
 Congratulations! You have your own server setup now using the stock MegaMek
 package! You can get to it using the IP Address in the control panel using the
