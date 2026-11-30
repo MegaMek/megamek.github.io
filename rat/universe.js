@@ -124,7 +124,7 @@
   const entryByKey = new Map(); // code -> { key, data, file, isCommand }
   let diplomacy = [];           // { kind, name, start, end, factions: [codes], file }
   let contained = [];           // { host, contained, start, end, fraction, opponents, file }
-  let neutrals = [];            // { faction, exceptions: [[codes]], file }
+  let neutrals = [];            // { faction, exceptions: [[codes]], exceptionParties: [{ factions, start, end }], file }
 
   async function loadJson(fileName) {
     const response = await fetch(`${DATA_URL}${fileName}`);
@@ -161,7 +161,11 @@
       }
       for (const entry of asList(file.data.containedFactions)) contained.push({ ...entry, file: file.file });
       for (const entry of asList(file.data.neutralFactions)) {
-        neutrals.push({ faction: entry.faction, exceptions: asList(entry.exceptions).map((party) => asList(party.factions)), file: file.file });
+        neutrals.push({
+          faction: entry.faction, exceptions: asList(entry.exceptions).map((party) => asList(party.factions)),
+          exceptionParties: asList(entry.exceptions).map((party) => ({ factions: asList(party.factions), start: party.start || '', end: party.end || '' })),
+          file: file.file,
+        });
       }
     }
   }
@@ -715,12 +719,14 @@
     };
   }
 
-  /** Neutral factions that exist this year, a card each, with the factions they are not neutral towards. */
+  /** Neutral factions that exist this year, a card each, with the factions they are not neutral towards that year. */
   function neutralCardsHtml(year) {
     const cards = [];
     for (const item of neutrals) {
       if (presentIn([item.faction], year).length === 0 || !entryByKey.has(item.faction)) continue;
-      const exceptions = presentIn([...new Set(item.exceptions.flat())], year);
+      // An exception can carry its own dates: ComStar's towards the invading Clans starts in 3052
+      const inEffect = item.exceptionParties.filter((party) => inYear(party.start, party.end, year)).flatMap((party) => party.factions);
+      const exceptions = presentIn([...new Set(inEffect)], year);
       if (!factionsMatchSearch([item.faction, ...exceptions], year)) continue;
       const wide = exceptions.length > WIDE_CARD_ROWS ? ' is-wide' : '';
       cards.push(`<li class="uw-card is-neutral${wide}"><div class="uw-card-head"><span class="uw-kind">Neutral</span>`
