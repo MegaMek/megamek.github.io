@@ -273,9 +273,9 @@
     if (state.view === 'history') { params.set('unit', state.historySubjects.join('~')); params.set('hf', state.historyFactions.join(',')); if (!state.historySameScale) params.set('hs', '0'); if (state.historyCombine) params.set('hc', '1'); if (state.historyStyle !== 'lines') params.set('hst', state.historyStyle); if (state.historyMeasure !== 'roll') params.set('hm', state.historyMeasure); }
     if (state.view === 'compare') params.set('cf', $('c-factions').value);
     if (state.editing !== null && work.models[state.editing]) params.set('edit', work.models[state.editing].key);
-    // sec, fac and war belong to the Factions and Wars sections (universe.js); keep them when this page rewrites the address
+    // sec, fac, war and emp belong to the Factions, Wars and Contracts sections (universe.js); keep them when this page rewrites the address
     const current = new URLSearchParams(location.hash.slice(1));
-    for (const kept of ['sec', 'fac', 'war']) if (current.has(kept)) params.set(kept, current.get(kept));
+    for (const kept of ['sec', 'fac', 'war', 'emp']) if (current.has(kept)) params.set(kept, current.get(kept));
     history.replaceState(null, '', `#${params}`);
   }
 
@@ -1924,6 +1924,12 @@
     'uw-kind-contained': 'Factions that sit inside the borders of another faction without holding worlds there, such as a rebel group.',
     'uw-kind-rivalries': 'Rivalries: pairs of factions with a standing grudge. Most have no dates, so they have cards for the year but no bars on the timeline.',
     'uw-kind-neutral': 'Factions the game treats as neutral, and the few they are not neutral towards.',
+    // Contracts section
+    'uc-year': 'The year to check. Wars, alliances and rivalries are read as they stand that year. The other sections use the same year.',
+    'uc-employer': 'The faction that hires you. Type part of a name or a code, then pick from the list. Only factions that exist in the chosen year are listed.',
+    'uc-systems': 'How many star systems this faction holds within the contract search radius of your unit. MekHQ counts these for you; here you type a number to see the sum.',
+    'uc-relation': 'How the diplomacy files tie this faction to the employer in that year. No tie means its tickets are just its systems.',
+    'uc-covert': 'Tick for a contract run in secret. It only changes the sum for an ally, which then gets 1 ticket instead of none.',
     // Custom data: units
     'cu-paste': 'Paste the whole text of a unit file, .mtf or .blk. The boxes below fill in from it. It is read in your browser and never uploaded.',
     'cu-chassis': 'The design\'s name. Use a canon chassis name, such as Atlas, to make your own variant of it; a new name starts a new design.',

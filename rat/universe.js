@@ -1,5 +1,6 @@
 /*
- * MegaMek's Universe Explorer: the section bar, the Factions section and the Wars and alliances section.
+ * MegaMek's Universe Explorer: the section bar, the Factions section, the Wars and alliances section and the
+ * "Try it" panel of the Contracts section.
  *
  * Reads rat/data/universe/universe.json.gz, built from MegaMek/mm-data by .github/scripts/build_universe_data.py. The
  * bundle holds every faction, command and diplomacy file with every key as written and every value as text. This
@@ -114,7 +115,7 @@
 
   const currentSection = () => {
     const section = hashParams().get('sec');
-    return section === 'factions' || section === 'wars' ? section : 'units';
+    return ['factions', 'wars', 'contracts'].includes(section) ? section : 'units';
   };
   const clampYear = (year) => Math.min(LAST_YEAR, Math.max(FIRST_YEAR, Math.round(year)));
   const currentYear = () => clampYear(Number(hashParams().get('year')) || DEFAULT_YEAR);
@@ -124,7 +125,7 @@
   const entryByKey = new Map(); // code -> { key, data, file, isCommand }
   let diplomacy = [];           // { kind, name, start, end, factions: [codes], file }
   let contained = [];           // { host, contained, start, end, fraction, opponents, file }
-  let neutrals = [];            // { faction, exceptions: [[codes]], file }
+  let neutrals = [];            // { faction, exceptions: [[codes]], exceptionParties: [{ factions, start, end }], file }
 
   async function loadJson(fileName) {
     const response = await fetch(`${DATA_URL}${fileName}`);
@@ -161,7 +162,11 @@
       }
       for (const entry of asList(file.data.containedFactions)) contained.push({ ...entry, file: file.file });
       for (const entry of asList(file.data.neutralFactions)) {
-        neutrals.push({ faction: entry.faction, exceptions: asList(entry.exceptions).map((party) => asList(party.factions)), file: file.file });
+        neutrals.push({
+          faction: entry.faction, exceptions: asList(entry.exceptions).map((party) => asList(party.factions)),
+          exceptionParties: asList(entry.exceptions).map((party) => ({ factions: asList(party.factions), start: party.start || '', end: party.end || '' })),
+          file: file.file,
+        });
       }
     }
   }
@@ -802,12 +807,238 @@
     renderWarsTimeline(year, selectedId);
   }
 
+  // ---------------------------------------------------------------- the Contracts section
+  // The words of the section are in index.html. This is its "Try it" panel: for one employer and year, every faction
+  // sorted by what the diplomacy files do to its odds of being the enemy. The rules are MekHQ's
+  // RandomFactionGenerator.buildEnemyMap and adjustEnemyWeight, and FactionHints for the ties themselves.
+  const DEFAULT_EMPLOYER = 'FS';
+  const PIRATE_EMPLOYERS = ['PIR', 'BAN'];
+  const MERCENARY_BOARDS = ['MG', 'MRB', 'MRBC', 'MBA'];
+  const PLACEHOLDER_FACTIONS = ['???', 'UND', 'ABN', 'NONE'];
+  // MekHQ takes the Republic of the Sphere out from 1 November 3135 to 1 January 3149; these are the whole years inside
+  const FORTRESS_YEARS = { code: 'ROS', first: 3136, last: 3148 };
+  const WAR_FLOOR = 10;
+  const WAR_TIMES = 4;
+  const RIVAL_TIMES = 2;
+
+  /** Whether one group of a diplomacy entry ties two factions. A faction is tied to itself only if listed twice. */
+  function groupTies(factions, first, second) {
+    if (first !== second) return factions.includes(first) && factions.includes(second);
+    return factions.indexOf(first) !== factions.lastIndexOf(first);
+  }
+
+  /** Whether the files tie two factions in a year: by dates only, as MekHQ reads them. */
+  function tiedIn(kind, first, second, year) {
+    for (const item of diplomacy) {
+      if (item.kind === kind && inYear(item.start, item.end, year) && groupTies(item.factions, first, second)) return true;
+    }
+    return false;
+  }
+
+  const currentEmployer = () => {
+    const key = hashParams().get('emp');
+    return key && entryByKey.has(key) && !entryByKey.get(key).isCommand ? key : DEFAULT_EMPLOYER;
+  };
+  const employerLabel = (entry, year) => `${nameIn(entry, year)} (${entry.key})`;
+  const hasTag = (entry, tag) => asList(entry.data.tags).includes(tag);
+
+  /** Factions that can be in a draw in a year: real ones that exist then. */
+  function factionsIn(year) {
+    const list = [];
+    for (const entry of entryByKey.values()) {
+      if (entry.isCommand || PLACEHOLDER_FACTIONS.includes(entry.key) || !existsIn(entry, year)) continue;
+      if (entry.key === FORTRESS_YEARS.code && year >= FORTRESS_YEARS.first && year <= FORTRESS_YEARS.last) continue;
+      list.push(entry);
+    }
+    return list.sort((first, second) => nameIn(first, year).localeCompare(nameIn(second, year)));
+  }
+
+  /** The faction a typed name or code means: "Name (CODE)", a code, or the first name that contains the text. */
+  function employerFromText(text, year) {
+    const typed = text.trim();
+    if (!typed) return null;
+    const inBrackets = typed.match(/\(([^()]+)\)\s*$/);
+    if (inBrackets && entryByKey.has(inBrackets[1])) return inBrackets[1];
+    const lower = typed.toLowerCase();
+    for (const entry of entryByKey.values()) if (!entry.isCommand && entry.key.toLowerCase() === lower) return entry.key;
+    for (const entry of factionsIn(year)) if (nameIn(entry, year).toLowerCase().includes(lower)) return entry.key;
+    return null;
+  }
+
+  /**
+   * Sorts every faction of a year by its tie to an employer, in the order MekHQ checks them: a neutral employer
+   * first, then the employer itself, then allies (unless at war), then wars and rivalries.
+   */
+  function enemyGroups(employerKey, year) {
+    const groups = { war: [], rival: [], ally: [], sharedAlly: [], blocked: [], other: [] };
+    const neutralRule = neutrals.find((item) => item.faction === employerKey);
+    const exceptionCodes = new Set();
+    for (const party of neutralRule ? neutralRule.exceptionParties : []) {
+      if (inYear(party.start, party.end, year)) for (const code of party.factions) exceptionCodes.add(code);
+    }
+    // MekHQ looks for a shared ally among every faction named in an alliance, whether or not it exists that year
+    const alliesOfEmployer = new Set();
+    for (const item of diplomacy) {
+      if (item.kind !== 'alliances' || !inYear(item.start, item.end, year) || !item.factions.includes(employerKey)) continue;
+      for (const code of item.factions) if (code !== employerKey) alliesOfEmployer.add(code);
+    }
+    for (const entry of factionsIn(year)) {
+      const key = entry.key;
+      const atWar = tiedIn('wars', employerKey, key, year);
+      if (key === employerKey) {
+        if (atWar) groups.war.push({ key, note: 'itself: a civil war' });
+        continue;
+      }
+      if (neutralRule && !exceptionCodes.has(key) && !atWar) { groups.blocked.push({ key }); continue; }
+      if (!atWar && alliesOfEmployer.has(key)) { groups.ally.push({ key }); continue; }
+      if (!atWar) {
+        const through = [...alliesOfEmployer].find((shared) => shared !== key && tiedIn('alliances', shared, key, year));
+        if (through) { groups.sharedAlly.push({ key, note: `through ${nameOfCode(through, year)}` }); continue; }
+      }
+      const rival = tiedIn('rivalries', employerKey, key, year);
+      if (atWar) groups.war.push({ key, note: rival ? 'also a rival' : '' });
+      else if (rival) groups.rival.push({ key });
+      else groups.other.push({ key });
+    }
+    return { groups, isNeutral: Boolean(neutralRule) };
+  }
+
+  /** What the page can say about the employer itself before any enemy is drawn. */
+  function employerNotes(entry, year) {
+    const notes = [];
+    const name = nameIn(entry, year);
+    if (PIRATE_EMPLOYERS.includes(entry.key)) {
+      notes.push(`As a pirate employer, ${name} skips diplomacy. Every faction with a system near you gets 1 ticket.`);
+    }
+    if (hasTag(entry, 'AGGREGATE') || MERCENARY_BOARDS.includes(entry.key)) {
+      notes.push(`${name} is never drawn from the area around you as an employer. It is the employer only when the contract kind names it.`);
+    }
+    if (String(valueInYear(entry.data.usesMercenaries, year, 'true')) === 'false') {
+      notes.push(`${name} does not hire mercenaries in ${year}, so a mercenary unit is not offered its contracts. Its own units still are.`);
+    }
+    return notes;
+  }
+
+  function enemyGroupHtml(kind, heading, effect, members, year) {
+    if (members.length === 0) return '';
+    const rows = members.map((member) => `<div class="uw-party">${factionChip(member.key, year)}`
+      + `${member.note ? `<span class="uw-versus">${esc(member.note)}</span>` : ''}</div>`);
+    const wide = members.length > WIDE_CARD_ROWS ? ' is-wide' : '';
+    return `<li class="uw-card is-${kind}${wide}"><div class="uw-card-head"><span class="uw-kind">${esc(heading)}</span>`
+      + `<strong>${members.length} faction${members.length === 1 ? '' : 's'}</strong>`
+      + `<span class="ratx-hint">${esc(effect)}</span></div><div class="uw-pairs">${rows.join('')}</div></li>`;
+  }
+
+  /**
+   * Cards as lists that each fill the panel's width. A full-width card in the same grid as narrow ones keeps every
+   * column open, which leaves the narrow cards' row part empty; so each full-width card gets a list of its own.
+   */
+  function cardRuns(cardsHtml) {
+    const holder = document.createElement('ul');
+    holder.innerHTML = cardsHtml;
+    const runs = [];
+    let narrowRun = [];
+    const closeRun = () => { if (narrowRun.length) runs.push(narrowRun.join('')); narrowRun = []; };
+    for (const card of holder.children) {
+      if (card.classList.contains('is-wide')) { closeRun(); runs.push(card.outerHTML); } else narrowRun.push(card.outerHTML);
+    }
+    closeRun();
+    return runs.map((run) => `<ul class="uw-cards">${run}</ul>`).join('');
+  }
+
+  function renderEnemies() {
+    const year = currentYear();
+    const employerKey = currentEmployer();
+    const entry = entryByKey.get(employerKey);
+    const field = $('uc-employer');
+    if (document.activeElement !== field) field.value = entry ? employerLabel(entry, year) : '';
+    $('uc-employer-list').innerHTML = factionsIn(year).map((faction) => `<option value="${esc(employerLabel(faction, year))}"></option>`).join('');
+    if (!entry) { $('uc-result').innerHTML = '<p class="ratx-muted">Pick an employer.</p>'; $('uc-count').textContent = ''; return; }
+    const name = nameIn(entry, year);
+    const head = `<div class="uc-employer">${emblem(entry, year, 'is-large')}<div><p class="ratx-eyebrow">Employer in ${year}</p>`
+      + `<h3><a href="#" class="ux-link" data-faction="${esc(entry.key)}">${esc(name)}</a> <span class="ux-code">${esc(entry.key)}</span></h3></div>`
+      + `<button type="button" class="ratx-button-quiet" data-wars-for="${esc(entry.key)}">Its wars and alliances</button></div>`;
+    if (!existsIn(entry, year)) {
+      $('uc-count').textContent = '';
+      $('uc-result').innerHTML = `${head}<p class="uc-note">${esc(name)} does not exist in ${year} (${esc(yearsText(entry))}), so it hires no one that year.</p>`;
+      return;
+    }
+    const { groups, isNeutral } = enemyGroups(employerKey, year);
+    const notes = employerNotes(entry, year);
+    if (isNeutral) notes.push(`${name} is neutral. It is only sent against the factions on its exception list, and ones it is at war with.`);
+    const isPirate = PIRATE_EMPLOYERS.includes(employerKey);
+    let cards = '';
+    if (!isPirate) {
+      cards = enemyGroupHtml('wars', 'At war', `at least ${WAR_FLOOR * WAR_TIMES} tickets each, near you or not`, groups.war, year)
+        + enemyGroupHtml('rivalries', 'Rival', `tickets times ${RIVAL_TIMES}`, groups.rival, year)
+        + enemyGroupHtml('alliances', 'Ally', 'left out; 1 ticket each on a covert contract', groups.ally, year)
+        + enemyGroupHtml('alliances', 'Shares an ally', 'counts as an ally: left out; 1 ticket each on a covert contract', groups.sharedAlly, year)
+        // A neutral employer: the short list is who it can be sent against, so that is the card; the rest is a count
+        + (isNeutral ? enemyGroupHtml('neutral', 'On its exception list', 'one ticket per system near you', groups.other, year) : '');
+    }
+    const others = isPirate ? groups.war.length + groups.rival.length + groups.ally.length + groups.sharedAlly.length + groups.other.length : groups.other.length;
+    const factionCount = (count) => `${count} other faction${count === 1 ? '' : 's'}`;
+    let rest;
+    if (isPirate) rest = `${factionCount(others)} exist in ${year}. Each one near you gets 1 ticket.`;
+    else if (isNeutral) rest = `${factionCount(groups.blocked.length)} exist in ${year}. ${name} is neutral towards them, so they are left out.`;
+    else rest = `${factionCount(others)} with no tie to it in the files exist in ${year}. Each gets one ticket per system it holds near you, and none if it holds nothing there.`;
+    rest = `<p class="uc-note">${esc(rest)}</p>`;
+    const noTies = !isPirate && !cards ? `<p class="uc-note">The files tie ${esc(name)} to no faction in ${year}: no war, rival or ally.</p>` : '';
+    $('uc-count').textContent = isPirate ? '' : `${groups.war.length} at war · ${groups.rival.length} rival${groups.rival.length === 1 ? '' : 's'} · ${groups.ally.length + groups.sharedAlly.length} allied`;
+    $('uc-result').innerHTML = head + notes.map((note) => `<p class="uc-note">${esc(note)}</p>`).join('')
+      + cardRuns(cards) + noTies + rest;
+  }
+
+  /** The ticket sum: one faction's weight in the standard draw, with the steps written out. */
+  function renderTicketSum() {
+    const systems = Math.max(0, Math.round(Number($('uc-systems').value) || 0));
+    const relation = $('uc-relation').value;
+    const covert = $('uc-covert').checked;
+    const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+    let text;
+    if (relation === 'ally') {
+      text = covert ? 'An ally on a covert contract: 1 ticket, whatever it holds.' : 'An ally: left out of the draw. 0 tickets.';
+    } else {
+      const steps = [`${plural(systems, 'system')} near you: ${plural(systems, 'ticket')}.`];
+      let tickets = systems;
+      if (relation === 'war' || relation === 'war-rival') {
+        if (tickets < WAR_FLOOR) { steps.push(`At war, so raised to ${WAR_FLOOR}.`); tickets = WAR_FLOOR; }
+        steps.push(`At war: ${tickets} times ${WAR_TIMES} is ${tickets * WAR_TIMES}.`);
+        tickets *= WAR_TIMES;
+      }
+      if (relation === 'rival' || relation === 'war-rival') {
+        steps.push(`A rival: ${tickets} times ${RIVAL_TIMES} is ${tickets * RIVAL_TIMES}.`);
+        tickets *= RIVAL_TIMES;
+      }
+      steps.push(tickets > 0 ? `Result: ${plural(tickets, 'ticket')} in the draw.` : 'Result: 0 tickets, so it is not in the draw.');
+      text = steps.join(' ');
+    }
+    $('uc-sum').textContent = text;
+  }
+
+  function renderContracts() {
+    if (!universe || currentSection() !== 'contracts') return;
+    const year = currentYear();
+    $('uc-year').value = year;
+    $('uc-year-range').value = year;
+    renderEnemies();
+    renderTicketSum();
+  }
+
+  function fillContractCounts() {
+    const count = (tag) => universe.factions.filter((faction) => asList(faction.data.tags).includes(tag)).length;
+    const words = (number) => (number === 0 ? 'none' : String(number));
+    $('uc-count-corporation').textContent = words(count('CORPORATION'));
+    $('uc-count-noble').textContent = words(count('NOBLE'));
+  }
+
   // ---------------------------------------------------------------- sections and wiring
   function showSection() {
     const section = currentSection();
     $('section-units').hidden = section !== 'units';
     $('section-factions').hidden = section !== 'factions';
     $('section-wars').hidden = section !== 'wars';
+    $('section-contracts').hidden = section !== 'contracts';
     for (const button of document.querySelectorAll('.ratx-section[data-section]')) {
       const isCurrent = button.dataset.section === section;
       button.classList.toggle('is-current', isCurrent);
@@ -841,6 +1072,7 @@
       button.addEventListener('click', () => {
         if (button.dataset.section === 'factions') setHash({ sec: 'factions', fac: hashParams().get('fac') || hashParams().get('f') });
         else if (button.dataset.section === 'wars') setHash({ sec: 'wars' });
+        else if (button.dataset.section === 'contracts') setHash({ sec: 'contracts' });
         else setHash({ sec: null });
       });
     }
@@ -888,7 +1120,28 @@
       setHash({ war: warButton.dataset.war });
       $('uw-detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
-    window.addEventListener('hashchange', () => { showSection(); renderFactions(); renderWars(); });
+    // Contracts: the "Try it" panel
+    $('uc-year').min = $('uc-year-range').min = FIRST_YEAR;
+    $('uc-year').max = $('uc-year-range').max = LAST_YEAR;
+    $('uc-year').addEventListener('change', (event) => setYear(event.target.value));
+    $('uc-year-range').addEventListener('change', (event) => setYear(event.target.value));
+    $('uc-employer').addEventListener('focus', (event) => event.target.select());
+    $('uc-employer').addEventListener('change', (event) => {
+      const key = employerFromText(event.target.value, currentYear());
+      event.target.blur();
+      if (key && key !== currentEmployer()) setHash({ emp: key }); else renderEnemies();
+    });
+    for (const id of ['uc-systems', 'uc-relation', 'uc-covert']) $(id).addEventListener('input', renderTicketSum);
+    $('section-contracts').addEventListener('click', (event) => {
+      const warsFor = event.target.closest('[data-wars-for]');
+      if (warsFor) { $('uw-search').value = warsFor.dataset.warsFor; setHash({ sec: 'wars', war: null }); window.scrollTo({ top: 0 }); return; }
+      const factionLink = event.target.closest('[data-faction]');
+      if (!factionLink) return;
+      event.preventDefault();
+      setHash({ sec: 'factions', fac: factionLink.dataset.faction });
+      window.scrollTo({ top: 0 });
+    });
+    window.addEventListener('hashchange', () => { showSection(); renderFactions(); renderWars(); renderContracts(); });
     // The unit data can arrive after a faction's page is drawn; redraw so its Roll table button appears
     window.addEventListener('ratx-units-ready', renderFactions);
   }
@@ -901,6 +1154,7 @@
     } catch (error) {
       $('ux-status').textContent = `Could not load the faction data: ${error.message}`;
       $('uw-status').textContent = `Could not load the diplomacy data: ${error.message}`;
+      $('uc-status').textContent = `Could not load the diplomacy data, so the "Try it" panel is off: ${error.message}`;
       $('ratx-universe-build').innerHTML = `<div><dt>Universe data</dt><dd>not loaded (${esc(error.message)})</dd></div>`;
       return;
     }
@@ -910,8 +1164,12 @@
     $('ux-layout').hidden = false;
     $('uw-status').hidden = true;
     $('uw-layout').hidden = false;
+    $('uc-status').hidden = true;
+    $('uc-try').hidden = false;
+    fillContractCounts();
     renderFactions();
     renderWars();
+    renderContracts();
   }
 
   start();
