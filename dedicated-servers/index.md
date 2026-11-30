@@ -80,10 +80,12 @@ These servers still run a release from before 0.51.01. Use that exact version to
 
 ## Saved Games
 
-Type `/save <name>` in chat to save a game on the server, and `/load <name>` to pick it up later. A server
+Type `/save <name>` in chat to save a game on the server, and `/load <name>` to pick it up later. To see
+which saves a server has, type `/listSaves` (with a capital S); everyone on the server sees the list. A server
 name shown as a link puts its saves online: click it to download a copy. On the MegaMek Team servers, saves
 older than 30 days, and saves from earlier MegaMek versions, are in the `archive` folder. Saves
-are deleted once they are 90 days old.
+are deleted once they are 90 days old. `/listSaves` doesn't show archived saves, but you can still
+load one: `/load archive/<name>`.
 
 **Saves on those servers are public.** Anyone can download them, and a save holds the whole game,
 including any names you typed. MegaMek also saves the game by itself at the start of every round,
