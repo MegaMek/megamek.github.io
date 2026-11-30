@@ -47,7 +47,7 @@
 .ratx a { color: #fff; text-decoration: underline; transition: color 0.15s ease; }
 .ratx a:hover { color: var(--bt-yellow); }
 .ratx-eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--bt-yellow); }
-.ratx-sub { font-size: 15px; color: var(--text-color-secondary); margin-top: 6px !important; max-width: 70ch; line-height: 1.45; }
+.ratx-sub { font-size: 15px; color: var(--text-color-secondary); margin-top: 6px !important; line-height: 1.45; }
 .ratx-muted { color: var(--text-color-secondary); }
 .ratx-hint { font-weight: 400; color: var(--text-color-tertiary); text-transform: none; letter-spacing: 0; }
 .ratx-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
@@ -261,6 +261,7 @@
 /* Unit across years: picks and the faction checkboxes */
 .ratx-hunit-row { display: flex; gap: 8px; }
 .ratx-hunit-row input { flex: 1 1 auto; min-width: 0; }
+.ratx-cu-canon-pick { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
 .ratx-hsubjects { display: flex; flex-wrap: wrap; gap: 6px 8px; }
 .ratx-hsubjects:empty { display: none; }
 .ratx-hsubject { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; font-size: 13px; background: var(--background-color-light); border: 1px solid var(--border-color); }
@@ -406,6 +407,8 @@ a.ratx-lineage-step:hover { text-decoration-color: var(--bt-yellow); }
 }
 .ratx-cu-editor { display: flex; flex-direction: column; gap: 10px; }
 .ratx-cu-rows td { vertical-align: middle; }
+.ratx-cu-rows tr.is-canon input { color: var(--text-color-secondary); }
+.ratx-cu-canon-tag { margin-left: 6px; padding: 1px 5px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; border: 1px solid var(--border-color); color: var(--text-color-tertiary); cursor: help; }
 .ratx .ratx-cu-rows input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { height: 34px; min-width: 0; width: 100%; }
 .ratx .ratx-cu-rows input[type="number"] { width: 108px; }
 .ratx .ratx-cu-rows input[data-field="code"] { width: 70px; }

@@ -407,9 +407,19 @@ scripts:
         <fieldset class="ratx-group">
           <legend>Change a canon unit</legend>
           <p class="ratx-help">Pick a unit MegaMek already has. Your numbers replace canon for the factions and years you list; everything else keeps canon.</p>
-          <div class="ratx-hunit-row">
-            <input id="cu-canon" list="h-unit-list" autocomplete="off" placeholder="e.g. Archer ARC-2R" aria-label="Canon unit">
-            <button type="button" class="ratx-button-quiet" id="cu-canon-add">Add</button>
+          <div class="ratx-cu-canon-pick">
+            <div class="ratx-field">
+              <label for="cu-canon-type">Unit type</label>
+              <select id="cu-canon-type"></select>
+            </div>
+            <div class="ratx-field ratx-grow">
+              <label for="cu-canon">Unit</label>
+              <div class="ratx-hunit-row">
+                <input id="cu-canon" list="cu-canon-list" autocomplete="off" placeholder="e.g. Archer ARC-2R">
+                <button type="button" class="ratx-button-quiet" id="cu-canon-add">Add</button>
+              </div>
+              <datalist id="cu-canon-list"></datalist>
+            </div>
           </div>
         </fieldset>
       </div>
