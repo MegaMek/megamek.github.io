@@ -297,6 +297,51 @@ remove the container (`sudo docker rm -f megamek`), then start it again with
 [the full run line](#the-full-run-line) and the new version, which keeps the
 same folders.
 
+### What this sets up and shares
+
+Know this before you run the scripts, and tell your players:
+
+* **Every saved game is public.** Anyone can download them from
+  `https://<your server>/backup/`, with no login. A save holds the whole game:
+  the units, the map, where everything stands, and any names players typed.
+  MegaMek also saves by itself at the start of every round, and those
+  autosaves are public too. **So in a double-blind game, anyone can see the
+  hidden units while it is being played.**
+* **The status page** at `https://<your server>/status` shows the MegaMek
+  version, whether a game is in the lobby or running, the round and phase, how
+  many players, bots and observers are on, and whether there is a password. It
+  never shows names or addresses. Anyone can read it, and the megamek.org and
+  megamek.games pages may read it from a player's browser to show who is
+  playing. It only answers once MegaMek runs with the `-statusport` option.
+* **Let's Encrypt** gets your server's name and the email you give certbot.
+  **The official image sends crash reports (Sentry) to the MegaMek team.**
+  Nothing registers your server with megamek.org.
+* **Saves are deleted for good** once they have been in `archive/` for 90 days,
+  and MegaMek restarts daily at 09:00 UTC when nobody is connected.
+
+The full list, down to every file and package added, is in
+[What these scripts set up and share](https://github.com/MegaMek/megamek-docker-image/tree/master/server-tools#what-these-scripts-set-up-and-share).
+
+### Opting out
+
+Put these in front of the first command to leave things out:
+
+```bash
+sudo NO_STATUS=1 NO_PUBLIC_SAVES=1 bash docker-new-server.sh game.example.com ghcr.io/megamek/megamek:v0.51.01.15
+```
+
+* `NO_STATUS=1`: no status page, and port 2347 is not used at all.
+* `NO_PUBLIC_SAVES=1`: saves stay on the server, with no public list. Skip
+  `saves-page.sh`.
+* Skip `daily-upkeep.sh` for no daily restart, and to keep archived saves
+  instead of deleting them at 90 days.
+* No crash reports: [build your own image](#building-your-own-image) with
+  Sentry turned off.
+
+To turn any of these off on a server that is already set up, or to give
+Let's Encrypt no email, see
+[Opting out](https://github.com/MegaMek/megamek-docker-image/tree/master/server-tools#opting-out).
+
 Congratulations! You have your own server setup now using the stock MegaMek
 package! You can get to it using the IP Address in the control panel using the
 default port of 2346.

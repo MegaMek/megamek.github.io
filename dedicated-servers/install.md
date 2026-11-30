@@ -303,6 +303,23 @@ a server set up with this guide. Each script says what it will do, stops with
 "Nothing was changed" if something is not as expected. Most are safe to run again; the two
 upgrade scripts reboot the server each time, so run those only as part of an upgrade.
 
+**Know what they share before you run them, and tell your players:**
+
+* `save-backup.sh` makes **every saved game public** at `https://<your server>/backup/`. Anyone
+  can download them, with no login. A save holds the whole game. MegaMek also saves by itself at the
+  start of every round, and those autosaves are public too, so **in a double-blind game anyone can
+  see the hidden units while it is being played.**
+* certbot sends your server's name and your email to **Let's Encrypt**.
+* `daily-upkeep.sh` **deletes saves for good** once they have been in `archive/` for 90 days, and
+  restarts MegaMek daily at 09:00 UTC when nobody is connected.
+* Nothing registers your server with megamek.org.
+
+The full list, and how to turn each one off, is in
+[What these scripts set up and share](https://github.com/MegaMek/megamek-docker-image/tree/master/server-tools#what-these-scripts-set-up-and-share)
+and [Opting out](https://github.com/MegaMek/megamek-docker-image/tree/master/server-tools#opting-out).
+To keep saves across updates without sharing them, skip `save-backup.sh` and follow the shared
+folder steps on the [Update](update.html) page by hand.
+
 Download a script to your home folder with `wget`, then run it as shown:
 
 ```bash

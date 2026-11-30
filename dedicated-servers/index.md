@@ -85,6 +85,11 @@ name shown as a link puts its saves online: click it to download a copy. On the 
 older than 30 days, and saves from earlier MegaMek versions, are in the `archive` folder. Saves
 are deleted once they are 90 days old.
 
+**Saves on those servers are public.** Anyone can download them, and a save holds the whole game,
+including any names you typed. MegaMek also saves the game by itself at the start of every round,
+and those autosaves are public too. **So in a double-blind game, anyone can see every hidden unit
+while you play.** The Status column only counts players, bots and observers; it never shows names.
+
 ## Voice Channels
 
 Official voice channels are available on the [Official MegaMek Discord](https://discord.gg/XM54YH9396) for use for each
