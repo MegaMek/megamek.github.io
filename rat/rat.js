@@ -1660,7 +1660,11 @@
 
   /** The slim bar that says custom data is changing the numbers on the other tabs. */
   function refreshCustomNote() {
-    const unitCount = unitFiles.size;
+    // Only units whose rows change something: a canon unit left on its canon rows, or a unit with no rows, changes nothing
+    let unitCount = 0;
+    for (const entry of unitFiles.values()) {
+      if (entry.rows.some((row) => !row.canon && !unitFileRowProblem(row))) unitCount++;
+    }
     const factionCount = customFactions.size;
     const note = $('ratx-custom-note');
     note.hidden = (unitCount === 0 && factionCount === 0) || state.view === 'custom';
@@ -3384,6 +3388,12 @@
       $('cu-paste').value = '';
       parsedUnitExtras = { rows: [], roles: [], movementMode: null };
       showCustomUnitMessage([], false);
+      // Also drop the rows added to the unit open below: a canon unit goes back to its canon rows, your own unit to none
+      const entry = customUnitSelected === null ? null : unitFiles.get(customUnitSelected);
+      if (entry) {
+        entry.rows = entry.custom ? [] : canonRowsFor(entry.modelIndex);
+        render();
+      }
     });
     const addCanonFromBox = () => {
       const problems = addCanonUnit($('cu-canon').value.trim(), Number($('cu-canon-type').value));
