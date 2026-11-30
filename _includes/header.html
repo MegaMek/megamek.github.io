@@ -43,8 +43,9 @@
 
 <body>
   <header>
-    <nav class="navbar transparent navbar-expand-lg fixed-top">
-      <div class='container'>
+    <nav class="navbar transparent navbar-expand-xl fixed-top">
+      {% comment %} Wider than Bootstrap's .container so every link fits on one line from 1200px up; narrower screens get the menu button. {% endcomment %}
+      <div class='container-fluid navbar-container'>
         <a class="navbar-brand" href="{{ site.url }}">
           <img src="{{ '/assets/images/site/icons/mm_word_logo.png' | relative_url }}" height="35" alt="MegaMek Logo">
         </a>
@@ -67,8 +68,8 @@
           </ul>
           <ul class="navbar-nav d-flex">
             <div class='theme-switch-wrapper text-light nav-item nav-link'>
-              <label class='theme-switch' for='checkbox'>
-                <input type='checkbox' id='checkbox' />
+              <label class='theme-switch' for='checkbox' title='Dark Mode: switch between dark and light page colours'>
+                <input type='checkbox' id='checkbox' aria-label='Dark Mode' />
                 <div class='slider round'></div>
               </label>
               <em>Dark Mode</em>

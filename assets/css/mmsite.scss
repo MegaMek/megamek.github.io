@@ -97,6 +97,33 @@ a {
   }
 }
 
+/* Menu bar: keep each link on one line. The box is wider than Bootstrap's
+   .container (1140px), which was too narrow and made "Installing and Updating"
+   wrap onto three lines. Below 1200px the menu button takes over. */
+.navbar-container {
+  max-width: 1600px;
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+}
+
+.navbar-nav .nav-link,
+.theme-switch-wrapper em {
+  white-space: nowrap;
+}
+
+/* 1200-1399px: just enough room when the links sit a little closer and the
+   switch drops its "Dark Mode" caption (the switch keeps it as its label). */
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+  .navbar-expand-xl .navbar-nav .nav-link {
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
+  }
+
+  .theme-switch-wrapper em {
+    display: none;
+  }
+}
+
 a.footer-link {
   &:link {
     color: #A57E54;
