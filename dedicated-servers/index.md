@@ -76,8 +76,6 @@ These servers still run a release from before 0.51.01. Use that exact version to
 |[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2362/)                 |2362|0.51.0|2048M - Regimental |Hutti (LynX-IT)| | |
 |[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2364/)                 |2364|0.51.0|2048M - Regimental |Hutti (LynX-IT)| | |
 |[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2366/)                 |2366|0.51.0|2048M - Regimental |Hutti (LynX-IT)| | |
-|raliasraiders.ca |2571|0.51.00.1|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
-|raliasraiders.ca |2825|0.51.00.1|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
 {: .table .table-sm .table-striped .server-table}
 
 ## Saved Games
