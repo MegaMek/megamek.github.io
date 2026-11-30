@@ -720,12 +720,14 @@
     };
   }
 
-  /** Neutral factions that exist this year, a card each, with the factions they are not neutral towards. */
+  /** Neutral factions that exist this year, a card each, with the factions they are not neutral towards that year. */
   function neutralCardsHtml(year) {
     const cards = [];
     for (const item of neutrals) {
       if (presentIn([item.faction], year).length === 0 || !entryByKey.has(item.faction)) continue;
-      const exceptions = presentIn([...new Set(item.exceptions.flat())], year);
+      // An exception can carry its own dates: ComStar's towards the invading Clans starts in 3052
+      const inEffect = item.exceptionParties.filter((party) => inYear(party.start, party.end, year)).flatMap((party) => party.factions);
+      const exceptions = presentIn([...new Set(inEffect)], year);
       if (!factionsMatchSearch([item.faction, ...exceptions], year)) continue;
       const wide = exceptions.length > WIDE_CARD_ROWS ? ' is-wide' : '';
       cards.push(`<li class="uw-card is-neutral${wide}"><div class="uw-card-head"><span class="uw-kind">Neutral</span>`
