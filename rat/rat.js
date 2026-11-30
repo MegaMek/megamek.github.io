@@ -273,9 +273,9 @@
     if (state.view === 'history') { params.set('unit', state.historySubjects.join('~')); params.set('hf', state.historyFactions.join(',')); if (!state.historySameScale) params.set('hs', '0'); if (state.historyCombine) params.set('hc', '1'); if (state.historyStyle !== 'lines') params.set('hst', state.historyStyle); if (state.historyMeasure !== 'roll') params.set('hm', state.historyMeasure); }
     if (state.view === 'compare') params.set('cf', $('c-factions').value);
     if (state.editing !== null && work.models[state.editing]) params.set('edit', work.models[state.editing].key);
-    // sec and fac belong to the Factions section (universe.js); keep them when this page rewrites the address
+    // sec, fac and war belong to the Factions and Wars sections (universe.js); keep them when this page rewrites the address
     const current = new URLSearchParams(location.hash.slice(1));
-    for (const kept of ['sec', 'fac']) if (current.has(kept)) params.set(kept, current.get(kept));
+    for (const kept of ['sec', 'fac', 'war']) if (current.has(kept)) params.set(kept, current.get(kept));
     history.replaceState(null, '', `#${params}`);
   }
 
@@ -1893,6 +1893,7 @@
     'h-from': 'The first year on the chart.',
     'h-to': 'The last year on the chart.',
     'h-factions-label': 'Which factions to chart. Click a group to open it; tick its box to tick the whole group. Only factions that exist between From and To are listed.',
+    'h-faction-filter': 'Show only factions whose name or code contains this text. It hides rows; ticked factions stay ticked.',
     'h-measure': 'Per roll: the chance one roll gives this unit. Per lance or company: the chance of at least one in 4 or 12 rolls, which is closer to how often a player meets it.',
     'h-style': 'Lines: each variant on its own. Stacked: the variants piled up, so the top edge is the whole chassis. Stacked share: stretched to 100%, so each band is that variant\'s share.',
     'h-combine': 'One chart instead of one per faction. Each line is the average across the ticked factions; one that never rolls it counts as zero.',
@@ -1911,7 +1912,20 @@
     'cf-ratings': 'Its own rating scale, lowest first, such as F, D, C, B, A. Blank uses the parent\'s scale. One value pins it at that level of the parent\'s scale.',
     'cf-minor': 'Marks it as a minor power, like the other small states.',
     'cf-playable': 'Lets a MekHQ campaign be started as this faction.',
+    // Factions section
+    'ux-year': 'The year the page is for. Names, capitals, leaders and wars are shown as they were then. The Units section uses the same year.',
+    'ux-search': 'Show only factions whose name or code contains this text.',
+    'ux-active-only': 'Hide factions that do not exist in the chosen year. Untick it to list every faction in the data.',
+    // Wars and alliances section
+    'uw-year': 'The year to look at. The cards show what is happening then, and the line on the timeline marks it.',
+    'uw-search': 'Show only entries that involve this faction, or whose name contains this text. A code such as CJF matches exactly.',
+    'uw-kind-wars': 'Wars: groups of factions fighting each other.',
+    'uw-kind-alliances': 'Alliances: groups of factions on the same side.',
+    'uw-kind-contained': 'Factions that sit inside the borders of another faction without holding worlds there, such as a rebel group.',
+    'uw-kind-rivalries': 'Rivalries: pairs of factions with a standing grudge. Most have no dates, so they have cards for the year but no bars on the timeline.',
+    'uw-kind-neutral': 'Factions the game treats as neutral, and the few they are not neutral towards.',
     // Custom data: units
+    'cu-paste': 'Paste the whole text of a unit file, .mtf or .blk. The boxes below fill in from it. It is read in your browser and never uploaded.',
     'cu-chassis': 'The design\'s name. Use a canon chassis name, such as Atlas, to make your own variant of it; a new name starts a new design.',
     'cu-model': 'The variant\'s own name, such as GRM-1A. Chassis and model together must not match a canon unit.',
     'cu-type': 'Which table it rolls on. A Mek uses a .mtf file; everything else uses a .blk.',
@@ -1921,6 +1935,28 @@
     'cu-omni': 'An OmniMek or other Omni unit. Factions limit how many Omnis they field at each rating.',
     'cu-canon': 'A unit MegaMek already has. Your rows replace its canon numbers for the factions and years you list.',
   };
+
+  /**
+   * The standing rule: every box, list and tick box a person can use has a "?" tip. This lists the ones that do not,
+   * by id, so a check in the browser console (ratxFieldsWithoutTips()) catches a field added without one. Buttons say
+   * what they do in their own words and need none; boxes inside a table are covered by their column heading's tip.
+   */
+  function fieldsWithoutTips() {
+    const missing = [];
+    for (const field of root.querySelectorAll('input, select, textarea')) {
+      if (field.type === 'hidden' || field.closest('table') || field.closest('[data-tips-by-heading]')) continue;
+      if (field.type === 'range' || field.type === 'file') continue; // the slider and the file picker sit under a tipped label
+      const host = field.id && FIELD_TIPS[field.id] ? tipHost(field) : null;
+      if (host && host.querySelector('.ratx-tip-only')) continue;
+      // A tick box in a group is covered by the tip on the group's heading
+      const group = field.closest('fieldset');
+      const groupHeading = group ? group.querySelector('legend') : null;
+      if (groupHeading && groupHeading.querySelector('.ratx-tip-only')) continue;
+      missing.push(field.id || `${field.tagName.toLowerCase()} with no id in #${(field.closest('[id]') || root).id}`);
+    }
+    return missing;
+  }
+  window.ratxFieldsWithoutTips = fieldsWithoutTips;
 
   /** Where a field's "?" goes: its label, a group's legend, a details' summary, or the label wrapped round it. */
   function tipHost(element) {

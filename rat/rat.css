@@ -389,6 +389,8 @@ a.ratx-lineage-step:hover { text-decoration-color: var(--bt-yellow); }
 .ratx-wip-lock label, .ratx-wip-lock a, .ratx-wip-lock summary { pointer-events: none; }
 .ratx-wip-tag { margin-left: 6px; padding: 1px 5px; font-size: 10px; letter-spacing: 0.08em; background: var(--bt-yellow); color: #000; }
 
+.ratx-inline-label { font-size: 12px; }
+
 /* ---------- Custom data tab ---------- */
 .ratx-step {
   display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-right: 8px;
