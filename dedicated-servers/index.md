@@ -31,7 +31,7 @@ The Status column shows who is playing on the MegaMek Team servers right now, re
 
 |Server Name|Port Number|Version|Game Size|Provided By|Restarts|Status|
 |:------|:-----:|:--------:|:--:|-------:|:--:|:--|
-|sldf.megamek.games           |2346|0.51.0  (Milestone)|768M - Companies    |MegaMek Team| |<span class="server-status" data-status-url="https://sldf.megamek.games/status">Checking</span>|
+|[sldf.megamek.games](https://sldf.megamek.games/backup/)           |2346|0.51.01.15 (Core)|768M - Companies    |MegaMek Team|<span class="restart" data-utc="09:00">Daily, 09:00 UTC</span>|<span class="server-status" data-status-url="https://sldf.megamek.games/status">Checking</span>|
 |raliasraiders.ca |2830|0.51.0 (Milestone)|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
 |raliasraiders.ca |2866|0.51.0 (Milestone)|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
 |raliasraiders.ca |3028|0.51.0 (Milestone)|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
