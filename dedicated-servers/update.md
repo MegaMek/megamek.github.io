@@ -106,6 +106,17 @@ rm stable
 ln -s mekhq-0.51.01.15 stable
 ```
 
+If you set up the shared save folder with `save-backup.sh` (see
+[Looking After Your Server](install.html#looking-after-your-server)), link the
+new version to it as well, before you start it:
+
+```bash
+ln -s /srv/megamek/savegames mekhq-0.51.01.15/savegames
+```
+
+Without that line, new saves go into the version folder and do not show on
+your saves page.
+
 ## Start the new version
 
 Now that it's linked, time to start up the new version and verify it's
@@ -139,6 +150,10 @@ MegaMek!
 
 To remove the old files, execute the following similar commands. Be mindful to replace the file name
 with whatever is the previous version(s).
+
+**Check for saves first.** Unless you use the shared save folder, the old
+version's `savegames` folder holds every game saved on it. Copy any you want
+to keep before you delete the folder.
 
 ```bash
 ls -lha

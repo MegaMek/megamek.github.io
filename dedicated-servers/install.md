@@ -290,4 +290,87 @@ vs scheduling it for later. If using DigitalOcean, in about 1 minute, the
 server should be back up and running. Log back in and re-run the status command
 to confirm.
 
+## Looking After Your Server
+
+The MegaMek Team runs its own servers with a few small scripts. They are in the
+[server-tools](https://github.com/MegaMek/megamek-docker-image/tree/master/server-tools) folder of the Docker image repository, and they work on
+a server set up with this guide. Each script says what it will do, stops with
+"Nothing was changed" if something is not as expected. Most are safe to run again; the two
+upgrade scripts reboot the server each time, so run those only as part of an upgrade.
+
+Download a script to your home folder with `wget`, then run it as shown:
+
+```bash
+wget https://raw.githubusercontent.com/MegaMek/megamek-docker-image/master/server-tools/save-backup.sh
+```
+
+### Keeping saves across updates
+
+Players save a game with `/save <name>` in chat, and the server writes an
+autosave each round. Those saves go into the `savegames` folder of the version
+that is running, so after an update they stay behind in the old folder.
+
+`save-backup.sh` moves them into one folder, `/srv/megamek/savegames`, that
+every version shares. Saves from older versions go into `archive/<version>`. It
+also lists the saves on a web page at `https://<your server's name>/backup/`,
+turns on HTTPS, and moves saves older than 30 days into `archive/` each night.
+
+```bash
+bash save-backup.sh game.example.com
+```
+
+Your server's name must already point at the server in DNS. The script installs
+nginx and certbot, and certbot asks for an email address and for you to accept
+the Let's Encrypt terms. The script restarts MegaMek once. It checks first and
+stops if anyone is connected.
+
+After that, every update needs one extra line. See the [Update](update.html) page.
+
+### A nicer saves page
+
+`saves-page.sh` turns the plain `/backup/` listing into a page with a table of
+saves. The download links stay the same.
+
+```bash
+bash saves-page.sh
+```
+
+### A daily restart when nobody is playing
+
+`daily-upkeep.sh` restarts MegaMek once a day at 09:00 UTC, which is 4 AM in
+the eastern US. It only restarts when nobody is connected. If someone is, it
+checks again every 15 minutes for up to 3 hours, then skips that day. It also
+deletes saves in `archive/` once they are 90 days old.
+
+```bash
+bash daily-upkeep.sh
+```
+
+To pick another time, edit `RESTART_TIME` at the top of the script and run it
+again. The first player to join after a restart waits a few minutes while
+MegaMek builds its unit list.
+
+### Upgrading Ubuntu
+
+Older servers may still run Ubuntu 20.04, which no longer gets free security
+updates. Three scripts move a server up one release at a time, for example
+20.04 to 22.04 to 24.04:
+
+1. Take a snapshot of the server first (on DigitalOcean: the droplet, then
+   **Backups & Snapshots**, then **Take Snapshot**). It is your undo button.
+2. `sudo bash os-upgrade-1-prepare.sh` adds a swap file, installs all updates
+   and reboots.
+3. `sudo bash os-upgrade-2-release.sh` moves up one release and reboots. It
+   takes about 20 minutes. Run it again for each further release.
+4. `sudo bash os-upgrade-3-tidy.sh` finishes up.
+
+Two things to know:
+
+* On DigitalOcean the Ubuntu upgrader stops with "ubuntu-minimal could not be
+  located", because it does not recognise DigitalOcean's package mirror. The
+  second script switches to Ubuntu's own server first, so you do not have to.
+* During an upgrade, new SSH logins can time out for a few minutes while the
+  firewall packages are replaced. Your open session keeps working. Wait and try
+  again.
+
 Happy Hunting MekWarrior!
