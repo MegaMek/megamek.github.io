@@ -136,6 +136,9 @@ This pulls the newest stable release. Replace the text after the `:` with the ta
 | `experimental` | The newest Experimental release |
 | A version, such as `v0.51.01.15` | That exact release. Every release has its own tag |
 
+`experimental` can be older than `latest`: once a Core release comes out, it is
+newer than the last Experimental one. For a public server, use a version tag.
+
 **Your server and your players must run the same MegaMek version.** For a long-running game, use a version tag
 so the server does not move to a new release before your players do. The list of tags is on the
 [package page](https://github.com/MegaMek/megamek-docker-image/pkgs/container/megamek).
@@ -185,6 +188,63 @@ home folder, the command would be:
 ```bash
 docker run -d --restart unless-stopped -p 2346:2346 -e JAVA_TOOL_OPTIONS=-Xmx768m -v ~/customs:/app/userdata --name megamek ghcr.io/megamek/megamek:latest
 ```
+
+## Keeping Saved Games
+
+Players save a game with `/save <name>` in chat, and the server writes an
+autosave each round. Both go to `/app/savegames` inside the container. When the
+container is removed, for example to update it, those saves go with it.
+
+To keep them, store them in a folder on the server. The server runs as user 999
+inside the container, so that user must own the folder:
+
+```bash
+sudo mkdir -p /srv/megamek/savegames
+sudo chown 999:999 /srv/megamek/savegames
+```
+
+On the server, 999 may show as another name, such as `systemd-coredump`. That
+is expected.
+
+### The full run line
+
+This is the command the MegaMek Team uses. It pins a version, keeps saves and
+custom files on the server, gives MegaMek 768M of memory and restarts it after
+a reboot:
+
+```bash
+docker run -d --name megamek --restart unless-stopped \
+  -p 2346:2346 \
+  -e JAVA_TOOL_OPTIONS="-Xms768m -Xmx768m" \
+  -v /srv/megamek/savegames:/app/savegames \
+  -v /srv/megamek/userdata:/app/userdata \
+  -v /srv/megamek/logs:/app/logs \
+  ghcr.io/megamek/megamek:v0.51.01.15
+```
+
+Make the `userdata` and `logs` folders the same way as `savegames`. MegaMek's
+log is then in `/srv/megamek/logs/megamek.log`. To update, stop and remove the
+container as above, then run the same line with the new version.
+
+Ubuntu installs security updates by itself, and an update to Docker restarts
+every container, which ends any game in progress. Turn on Docker's
+live-restore once, and MegaMek keeps running through those updates:
+
+```bash
+echo '{ "live-restore": true }' | sudo tee /etc/docker/daemon.json
+sudo systemctl reload docker
+```
+
+If `/etc/docker/daemon.json` already exists, add the `"live-restore": true`
+line to it by hand instead.
+
+### Scripts for running a server
+
+The [server-tools](https://github.com/MegaMek/megamek-docker-image/tree/master/server-tools) folder of the Docker image repository has the
+scripts the MegaMek Team uses: a web page that lists the saves, a daily restart
+when nobody is connected, Ubuntu upgrades, and moving a server from the
+[Installation](install.html) setup to Docker. Its README says which to run and
+in what order.
 
 Congratulations! You have your own server setup now using the stock MegaMek
 package! You can get to it using the IP Address in the control panel using the
