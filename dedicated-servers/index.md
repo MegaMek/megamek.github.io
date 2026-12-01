@@ -39,9 +39,18 @@ Core is the release for most players. It comes out every four months, with patch
 |[blackhearts.megamek.games](https://blackhearts.megamek.games/backup/)    |2346|0.51.01.15|768M - Companies    |MegaMek Team|<span class="restart" data-utc="09:00">Daily, 09:00 UTC</span>|<span class="server-status" data-status-url="https://blackhearts.megamek.games/status">Checking</span>|
 |[wolverines.megamek.games](https://wolverines.megamek.games/backup/)     |2346|0.51.01.15|768M - Companies    |MegaMek Team|<span class="restart" data-utc="09:00">Daily, 09:00 UTC</span>|<span class="server-status" data-status-url="https://wolverines.megamek.games/status">Checking</span>|
 |raliasraiders.ca |2823|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
+|raliasraiders.ca |2830|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
+|raliasraiders.ca |2866|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
+|raliasraiders.ca |3028|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
+|raliasraiders.ca |3039|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
 |raliasraiders.ca |3049|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
+|raliasraiders.ca |3052|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
 |raliasraiders.ca |3057|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
+|raliasraiders.ca |3058|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
+|raliasraiders.ca |3062|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
+|raliasraiders.ca |3067|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
 |raliasraiders.ca |3071|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
+|raliasraiders.ca |3081|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
 |raliasraiders.ca |3151|0.51.01.15|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
 |[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2346/)                 |2346|0.51.01.15|2048M - Regimental |[Hutti (LynX-IT)](https://megamek.lynxx-it.de/)|<span title="No set restart time. A daily system update at 03:48 Germany time restarts the server only if an update needs it.">Updates only</span>| |
 |[megamek.lynxx-it.de](https://megamek.lynxx-it.de/backup/2348/)                 |2348|0.51.01.15|2048M - Regimental |[Hutti (LynX-IT)](https://megamek.lynxx-it.de/)|<span title="No set restart time. A daily system update at 03:48 Germany time restarts the server only if an update needs it.">Updates only</span>| |
@@ -63,20 +72,8 @@ Experimental servers right now.
 
 ### Older Releases
 
-These servers still run a release from before 0.51.01. Use that exact version to join.
-
-|Server Name|Port Number|Version|Game Size|Provided By|Restarts|Status|
-|:------|:-----:|:--------:|:--:|-------:|:--:|:--|
-|raliasraiders.ca |2830|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
-|raliasraiders.ca |2866|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
-|raliasraiders.ca |3028|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
-|raliasraiders.ca |3039|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
-|raliasraiders.ca |3052|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
-|raliasraiders.ca |3058|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
-|raliasraiders.ca |3062|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
-|raliasraiders.ca |3067|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
-|raliasraiders.ca |3081|0.51.0|2048M - Regimental? |[RR] Sierra Invenio|<span class="restart" data-utc="05:00" data-weekday="0">Sundays, 05:00 UTC</span>| |
-{: .table .table-sm .table-striped .server-table}
+There are no public servers on older releases right now. When a new Core release comes out, servers that
+have not moved to it yet will be listed here.
 
 ## Saved Games
 
