@@ -590,3 +590,11 @@ a.ratx-lineage-step:hover { text-decoration-color: var(--bt-yellow); }
 .ratx-code-editor .ratx-muted { color: #8a8a8a; }
 .ratx-ce-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .ratx-code-editor .ratx-ce-apply { background: #eaae3f; border-color: #eaae3f; color: #000; font-weight: 700; }
+
+/* Why a unit is missing: under the Roll table's heading and the Compare factions ranking */
+.ratx-why { padding: 12px 18px; border-top: 1px solid #333; }
+.ratx-why-head { margin: 0 0 6px; font-weight: 600; }
+.ratx-why ul { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; }
+.ratx-why li::before { content: none; }
+.ratx-why li { line-height: 1.45; }
+.ratx-why abbr { text-decoration: none; }

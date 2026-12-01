@@ -167,8 +167,17 @@ scripts:
     <div class="ratx-panel ratx-flush">
       <div class="ratx-panel-head">
         <h2 id="t-heading">Roll chances</h2>
+        <label class="ratx-inline ratx-check-small ratx-hstyle" for="t-measure">
+          Show
+          <select id="t-measure">
+            <option value="roll">Chance per roll</option>
+            <option value="lance">At least one per lance (4 rolls)</option>
+            <option value="company">At least one per company (12 rolls)</option>
+          </select>
+        </label>
         <label class="ratx-check"><input type="checkbox" id="t-show-all"> Show every unit</label>
       </div>
+      <div class="ratx-why" id="t-why" hidden></div>
       <div class="ratx-scroll">
         <table class="ratx-table">
           <thead id="t-head"></thead>
@@ -270,10 +279,25 @@ scripts:
   <section id="view-compare" class="ratx-view" aria-label="Compare factions" hidden>
     <div class="ratx-panel ratx-filters">
       <div class="ratx-field ratx-grow">
+        <label for="c-unit">Unit</label>
+        <input id="c-unit" type="search" list="h-unit-list" autocomplete="off" spellcheck="false" placeholder="Blank for the most common units, or e.g. Marauder II MAD-4A">
+      </div>
+      <div class="ratx-field" id="c-scope-box" hidden>
+        <label for="c-scope">Factions</label>
+        <select id="c-scope">
+          <option value="all">Every faction</option>
+          <option value="Inner Sphere">Inner Sphere</option>
+          <option value="Clans">Clans</option>
+          <option value="Periphery">Periphery</option>
+          <option value="Minor and other">Minor and other</option>
+          <option value="listed">Only the codes in the box</option>
+        </select>
+      </div>
+      <div class="ratx-field ratx-grow" id="c-factions-box">
         <label for="c-factions">Factions (codes, up to 8)</label>
         <input id="c-factions" placeholder="FS, LA, DC, CC, FWL">
       </div>
-      <div class="ratx-field">
+      <div class="ratx-field" id="c-group-box">
         <label for="c-group">Group by</label>
         <select id="c-group"><option value="chassis">Chassis</option><option value="model">Model</option></select>
       </div>
@@ -281,8 +305,21 @@ scripts:
         <label for="c-rating">Rating</label>
         <select id="c-rating"><option value="mid">Middle of each faction's scale</option><option value="top">Best</option><option value="bottom">Worst</option></select>
       </div>
+      <div class="ratx-field">
+        <label for="c-measure">Show</label>
+        <select id="c-measure">
+            <option value="roll">Chance per roll</option>
+            <option value="lance">At least one per lance (4 rolls)</option>
+            <option value="company">At least one per company (12 rolls)</option>
+        </select>
+      </div>
     </div>
-    <div class="ratx-panel ratx-flush">
+    <div class="ratx-panel ratx-flush" id="c-unit-panel" hidden>
+      <div class="ratx-panel-head"><h2 id="c-unit-heading">Who fields it</h2><span class="ratx-hint" id="c-unit-count"></span></div>
+      <div class="ratx-scroll"><table class="ratx-table"><thead id="c-unit-head"></thead><tbody id="c-unit-body"></tbody></table></div>
+      <div class="ratx-why" id="c-unit-why" hidden></div>
+    </div>
+    <div class="ratx-panel ratx-flush" id="c-top-panel">
       <div class="ratx-panel-head"><h2 id="c-heading">Most common across factions</h2>
         <div class="ratx-scale"><span>0%</span><span class="ratx-ramp" aria-hidden="true"></span><span id="c-max">max</span></div>
       </div>

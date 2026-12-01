@@ -30,6 +30,10 @@
     lance: { rolls: 4, label: 'chance of at least one in a lance (4 rolls)' },
     company: { rolls: 12, label: 'chance of at least one in a company (12 rolls)' },
   };
+  // The Roll table's and Compare factions' column headings for each measure
+  const MEASURE_HEADINGS = { roll: 'Chance per roll', lance: 'At least one per lance', company: 'At least one per company' };
+  /** A chance per roll turned into the chance of at least one in that many rolls: 1 - (1 - p)^n. */
+  const atLeastOne = (perRoll, rolls) => (rolls === 1 ? perRoll : 100 * (1 - (1 - perRoll / 100) ** rolls));
   const BASELINE_STYLE = { color: '#9a9a9a', dash: '6 4', width: 1.75, fillOpacity: 0.5, baseline: true };
   const BIG_CHART = { width: 1200, height: 420, left: 64, right: 1150, top: 20, bottom: 370, font: 12, ticks: 9 };
   const SMALL_CHART = { width: 600, height: 330, left: 70, right: 585, top: 16, bottom: 286, font: 17, ticks: 5 };
@@ -104,6 +108,7 @@
     weights: [], motives: null, network: 0, roles: [], strictness: 2, editing: null, extraRows: { model: [], chassis: [] },
     showCommands: false, historyFactions: STARTER_FACTIONS.slice(), historySubjects: ['Atlas AS7-D'],
     historySameScale: true, historyCombine: false, historyStyle: 'lines', historyMeasure: 'roll', gamePreview: false, historyOpenGroups: new Set(),
+    tableMeasure: 'roll', compareUnit: '', compareScope: 'all',
   };
 
   // ---------------------------------------------------------------- loading
@@ -244,6 +249,9 @@
     state.historyMeasure = MEASURES[params.get('hm')] ? params.get('hm') : 'roll';
     if (params.has('hf')) state.historyFactions = parseFactionList(params.get('hf'), Infinity);
     if (params.has('cf')) $('c-factions').value = params.get('cf');
+    state.tableMeasure = MEASURES[params.get('tm')] ? params.get('tm') : 'roll';
+    state.compareUnit = params.get('cu') || '';
+    state.compareScope = params.get('cs') || 'all';
     // edit=<unit name> opens that unit's code editor, so other pages can link straight to it
     if (params.has('edit')) {
       const index = unitIndexByName.get(params.get('edit'));
@@ -271,7 +279,11 @@
     if (state.strictness !== 2) params.set('s', state.strictness);
     if (state.showCommands) params.set('cmd', '1');
     if (state.view === 'history') { params.set('unit', state.historySubjects.join('~')); params.set('hf', state.historyFactions.join(',')); if (!state.historySameScale) params.set('hs', '0'); if (state.historyCombine) params.set('hc', '1'); if (state.historyStyle !== 'lines') params.set('hst', state.historyStyle); if (state.historyMeasure !== 'roll') params.set('hm', state.historyMeasure); }
-    if (state.view === 'compare') params.set('cf', $('c-factions').value);
+    if (state.view === 'compare') {
+      params.set('cf', $('c-factions').value);
+      if (state.compareUnit) { params.set('cu', state.compareUnit); params.set('cs', state.compareScope); }
+    }
+    if ((state.view === 'table' || state.view === 'compare') && state.tableMeasure !== 'roll') params.set('tm', state.tableMeasure);
     if (state.editing !== null && work.models[state.editing]) params.set('edit', work.models[state.editing].key);
     // sec, fac, war and emp belong to the Factions, Wars and Contracts sections (universe.js); keep them when this page rewrites the address
     const current = new URLSearchParams(location.hash.slice(1));
@@ -1752,10 +1764,14 @@
     }
     const total = shown.length;
     if (!state.showAll) shown = shown.slice(0, MAX_ROWS);
-    const maxValue = all.reduce((max, row) => Math.max(max, ...row.values, row.blend, row.blendBefore), 0) || 1;
+    // Show: per roll, or at least one in a lance or company. Sorting and "1 in" stay per roll
+    const rolls = MEASURES[state.tableMeasure].rolls;
+    const measured = (value) => atLeastOne(value, rolls);
+    const maxValue = measured(all.reduce((max, row) => Math.max(max, ...row.values, row.blend, row.blendBefore), 0)) || 1;
+    renderTableWhy(query, all, faction);
 
     const headCells = ['#', 'Unit', 'Weight', 'Roles', 'Intro'];
-    state.ratings.forEach((rating) => headCells.push(multi ? rating : `Chance per roll · ${rating}`));
+    state.ratings.forEach((rating) => headCells.push(multi ? rating : `${MEASURE_HEADINGS[state.tableMeasure]} · ${rating}`));
     if (multi) headCells.push('Blended');
     if (showBefore) headCells.push('Before', 'Change');
     headCells.push('1 in', '');
@@ -1763,16 +1779,21 @@
     const filterBits = [];
     if (state.roles.length) filterBits.push(state.roles.map(roleLabel).join(' + '));
     if (state.weights.length) filterBits.push(state.weights.map((weightClass) => WEIGHT_CLASS[weightClass]).join(', '));
-    $('t-heading').textContent = `Roll chances · ${ratingLabel}${filterBits.length ? ` · ${filterBits.join(' · ')}` : ''}`;
+    const measureBit = state.tableMeasure === 'roll' ? '' : ` · ${MEASURES[state.tableMeasure].label}`;
+    $('t-heading').textContent = `Roll chances · ${ratingLabel}${measureBit}${filterBits.length ? ` · ${filterBits.join(' · ')}` : ''}`;
+    $('t-measure').value = state.tableMeasure;
 
-    const bar = (value, isBlend) => `<div class="ratx-bar"><div class="ratx-bar-track"><div class="ratx-bar-fill${isBlend ? ' is-blend' : ''}" style="width:${(100 * value / maxValue).toFixed(1)}%"></div></div><span class="ratx-num">${value > 0 ? `${pct(value)}%` : '—'}</span></div>`;
+    const bar = (perRoll, isBlend) => {
+      const value = measured(perRoll);
+      return `<div class="ratx-bar"><div class="ratx-bar-track"><div class="ratx-bar-fill${isBlend ? ' is-blend' : ''}" style="width:${(100 * value / maxValue).toFixed(1)}%"></div></div><span class="ratx-num">${value > 0 ? `${pct(value)}%` : '—'}</span></div>`;
+    };
     $('t-body').innerHTML = shown.map((row, rank) => {
       let cells = row.values.map((value) => `<td>${bar(value, false)}</td>`).join('') + (multi ? `<td>${bar(row.blend, true)}</td>` : '');
       if (showBefore) {
-        const change = row.change;
+        const change = measured(row.blend) - measured(row.blendBefore);
         const changeClass = change > 0.005 ? 'is-up' : (change < -0.005 ? 'is-down' : '');
         const changeText = Math.abs(change) > 0.005 ? `${change > 0 ? '+' : '−'}${pct(Math.abs(change))}` : '—';
-        cells += `<td class="ratx-num ratx-muted">${row.blendBefore > 0 ? `${pct(row.blendBefore)}%` : '—'}</td><td class="ratx-num ratx-change ${changeClass}">${changeText}</td>`;
+        cells += `<td class="ratx-num ratx-muted">${row.blendBefore > 0 ? `${pct(measured(row.blendBefore))}%` : '—'}</td><td class="ratx-num ratx-change ${changeClass}">${changeText}</td>`;
       }
       const oneIn = row.blend > 0 ? Math.round(100 / row.blend) : '—';
       if (row.kind === 'salvage') {
@@ -1874,13 +1895,14 @@
       case 'Blended': return 'The average of the picked ratings\' chances, as if each rating were equally likely.';
       case 'Before': return 'The chance with the published codes, before your test edits.';
       case 'Change': return 'After your edits minus before, in percentage points.';
-      case '1 in': return 'On average, how many rolls it takes to get this unit once (100 divided by its chance).';
+      case '1 in': return 'On average, how many rolls it takes to get this unit once (100 divided by its chance per roll).';
       case '': return null;
       default:
         if (heading.startsWith('Chance per roll')) {
           return 'The chance that one roll on this faction\'s table gives this unit. The units plus the salvage rows add up to 100%.';
         }
-        return multi ? `The chance per roll at equipment rating ${heading}.` : null;
+        if (heading.startsWith('At least one')) return measureTip();
+        return multi ? `${state.tableMeasure === 'roll' ? 'The chance per roll' : `The ${MEASURES[state.tableMeasure].label}`} at equipment rating ${heading}.` : null;
     }
   }
 
@@ -1956,6 +1978,10 @@
     'h-same-scale': 'On: every chart shares one scale, so heights compare across factions. Off: each chart fits its own lines, so small ones stay readable.',
     // Compare factions
     'c-factions': 'The factions to compare side by side, as codes separated by commas, up to 8.',
+    'c-unit': 'Pick a unit, or a whole chassis (the line ending in "(all variants)"), to rank every faction by how often it rolls it this year, and see why the rest never do. Leave it blank for the most common units across the factions in the box.',
+    'c-scope': 'Which factions to rank: every faction that exists this year, one group of them, or only the codes typed in the Factions box.',
+    'c-measure': 'Chance per roll, or the chance of at least one in a lance (4 rolls) or a company (12 rolls). The more rolls, the likelier a rare unit turns up.',
+    't-measure': 'Chance per roll, or the chance of at least one in a lance (4 rolls) or a company (12 rolls). The order and the "1 in" column stay per roll.',
     'c-group': 'Chassis adds up all of a design\'s models into one row. Model gives each model its own row.',
     'c-rating': 'Which rating each faction uses. Scales differ, so this picks the same place on each: its lowest, middle or highest.',
     // Custom factions
@@ -3099,8 +3125,226 @@
     return `<svg viewBox="0 0 ${width} ${height}" role="img" data-chart="${chartId}" aria-label="Line chart of the ${esc(measureLabel(style))} by year. ${esc(summary)}. Faint vertical lines mark era files.">${parts.join('')}${crosshairLine}</svg>`;
   }
 
+  // ---------------------------------------------------------------- shared: measures and why a unit is missing
+  /** The tip for an "At least one per ..." heading. */
+  function measureTip() {
+    const rolls = MEASURES[state.tableMeasure].rolls;
+    return `The chance of at least one in ${rolls} rolls on this table, as when a whole ${state.tableMeasure} is rolled: 1 minus (1 minus the chance per roll) to the power ${rolls}. 2% per roll is about 8% for a lance and 22% for a company.`;
+  }
+
+  /** True when any RAT Generator option is set away from its default, so it may be what keeps a unit off a table. */
+  function ratGenOptionsInUse() {
+    return state.weights.length > 0 || state.roles.length > 0 || state.network !== 0 || state.motives !== null;
+  }
+
+  /**
+   * Why one model never comes up on a faction's table: a short reason, grouped by kind so a long list can be summed
+   * up. Checked in the order MegaMek would stop: wrong table, faction gone, not built yet, excluded, no code, a
+   * RAT Generator option, and last a code that still gives nothing at this rating.
+   *
+   * @param ratings the ratings asked for, on the faction's own scale
+   * @return {@code { kind, text }}
+   */
+  function whyNotRolled(modelIndex, factionKey, ratings, year, unitType) {
+    const model = work.models[modelIndex];
+    const faction = factionByKey.get(factionKey);
+    const ownType = model.unitType === 18 ? 9 : model.unitType;
+    if (ownType !== unitType) {
+      return { kind: 'type', text: `it is a ${inputs.unitTypes[model.unitType]}, and this is the ${inputs.unitTypes[unitType]} table. Change the unit type to see it.` };
+    }
+    if (!isActive(faction, year)) return { kind: 'inactive', text: `${faction.key} does not exist in ${year}.` };
+    if (model.introYear > year) return { kind: 'intro', text: `it enters service in ${model.introYear}.` };
+    if (model.excludedFactions.includes(factionKey)) return { kind: 'excluded', text: `its unit data rules out ${factionKey}.` };
+    const era = floorEra(year);
+    const chassisRecord = work.chassisByKey.get(model.chassisKey);
+    const chassisCode = work.explain('chassis', era, chassisRecord.index, factionKey, year);
+    const borrowed = (found) => (found.faction !== factionKey ? `, borrowed from ${found.faction}` : '');
+    if (!chassisCode) {
+      return { kind: 'no-chassis', text: `the ${era} era file has no ${chassisRecord.name} code for ${factionKey} or any faction it borrows from.` };
+    }
+    if (parseFloat(chassisCode.code) === 0) {
+      return { kind: 'zero', text: `its ${chassisRecord.name} code is 0 (${chassisCode.faction}=0${borrowed(chassisCode)}) in the ${era} era file.` };
+    }
+    const chassisRatings = ratingsInCode(chassisCode.code);
+    if (chassisRatings && !ratings.some((rating) => chassisRatings.includes(rating))) {
+      return { kind: 'rating', text: `its ${chassisRecord.name} code (${chassisCode.faction}=${chassisCode.code}${borrowed(chassisCode)}) only covers ${listRatings(chassisRatings)}, not ${ratings.join(' or ')}.` };
+    }
+    const modelCode = work.explain('model', era, modelIndex, factionKey, year);
+    if (!modelCode) {
+      return { kind: 'no-model', text: `${factionKey} has a ${chassisRecord.name} code (${chassisCode.faction}=${chassisCode.code}${borrowed(chassisCode)}), but no code for this model in the ${era} era file.` };
+    }
+    if (parseFloat(modelCode.code) === 0) {
+      return { kind: 'zero', text: `its model code is 0 (${modelCode.faction}=0${borrowed(modelCode)}) in the ${era} era file.` };
+    }
+    const modelRatings = ratingsInCode(modelCode.code);
+    if (modelRatings && !ratings.some((rating) => modelRatings.includes(rating))) {
+      return { kind: 'rating', text: `its model code (${modelCode.faction}=${modelCode.code}${borrowed(modelCode)}) only covers ${listRatings(modelRatings)}, not ${ratings.join(' or ')}.` };
+    }
+    if (ratGenOptionsInUse()) {
+      if (state.weights.length && !state.weights.includes(model.weightClass)) {
+        return { kind: 'options', text: `its weight class, ${WEIGHT_CLASS[model.weightClass]}, is not ticked in RAT Generator options.` };
+      }
+      const open = { ...tableParams(factionKey, ratings[0], year, unitType), weightClasses: [], movementModes: [], networkMask: 0, roles: [] };
+      if ((chances(work.findTable(open)).units.get(modelIndex) || 0) > 0) {
+        return { kind: 'options', text: 'the RAT Generator options (mission roles, C3 network or motive) filter it out. Clear them to see it.' };
+      }
+    }
+    return { kind: 'rating', text: `it has codes (chassis ${chassisCode.faction}=${chassisCode.code}, model ${modelCode.faction}=${modelCode.code}), but they give nothing at ${ratings.length > 1 ? 'ratings' : 'rating'} ${ratings.join(', ')}.` };
+  }
+
+  /**
+   * The ratings a per-rating code gives anything at, such as ["B"] for "!B:1" or ["A", "B"] for "!A:6!B:4!C:0";
+   * {@code null} for a plain code, which covers every rating.
+   */
+  function ratingsInCode(code) {
+    if (!String(code).startsWith('!')) return null;
+    const covered = [];
+    for (const part of String(code).split('!')) {
+      const [level, value] = part.split(':');
+      if (level && parseFloat(value) > 0) covered.push(level);
+    }
+    return covered;
+  }
+
+  const listRatings = (list) => (list.length === 0 ? 'no rating' : `rating${list.length === 1 ? '' : 's'} ${list.join(', ')}`);
+
+  /** Under the Roll table: when the Find unit box names units that are not on the table, say why for each. */
+  function renderTableWhy(query, rows, faction) {
+    const box = $('t-why');
+    box.hidden = true;
+    if (!query || !isActive(faction, state.year)) return;
+    const onTable = new Set();
+    for (const row of rows) if (row.kind === 'unit' && row.blend > 0) onTable.add(row.id);
+    const missing = [];
+    work.models.forEach((model, index) => {
+      if (!onTable.has(index) && model.key.toLowerCase().includes(query)) missing.push(index);
+    });
+    if (missing.length === 0) return;
+    const shownLimit = 8;
+    const ratings = state.ratings;
+    const lines = missing.slice(0, shownLimit).map((index) => {
+      const reason = whyNotRolled(index, faction.key, ratings, state.year, state.unitType);
+      return `<li><strong>${esc(work.models[index].key)}</strong>: ${esc(reason.text)}</li>`;
+    });
+    const more = missing.length > shownLimit ? `<p class="ratx-hint">And ${missing.length - shownLimit} more. Type more of the name to narrow it down.</p>` : '';
+    box.innerHTML = `<p class="ratx-why-head">Not on ${esc(faction.key)}'s table in ${state.year}:</p><ul>${lines.join('')}</ul>${more}`;
+    box.hidden = false;
+  }
+
+  // ---------------------------------------------------------------- view: compare factions, one unit
+  /** The factions the unit ranking covers: every faction active in the year, one group, or the codes typed in the box. */
+  function compareScopeFactions() {
+    if (state.compareScope === 'listed') {
+      return parseFactionList($('c-factions').value || 'FS, LA, DC, CC, FWL', Infinity).map((key) => factionByKey.get(key)).filter(Boolean);
+    }
+    const factions = [];
+    for (const faction of inputs.factions) {
+      if (isCommand(faction) || GENERAL_FACTIONS.has(faction.key) || !isActive(faction, state.year)) continue;
+      if (state.compareScope !== 'all' && historyGroup(faction) !== state.compareScope) continue;
+      factions.push(faction);
+    }
+    return factions;
+  }
+
+  /** The rating Compare factions uses for a faction: its lowest, middle or highest. */
+  function compareRating(faction) {
+    const list = ratingsFor(faction);
+    const choice = $('c-rating').value;
+    return choice === 'top' ? list[list.length - 1] : (choice === 'bottom' ? list[0] : middleRating(faction));
+  }
+
+  /** "Who fields it": every faction in scope ranked by its chance of rolling the unit, and why the rest never do. */
+  function renderCompareUnit(subject) {
+    const unitType = subject.unitType === 18 ? 9 : subject.unitType;
+    const rolls = MEASURES[state.tableMeasure].rolls;
+    const factions = compareScopeFactions();
+    const rolled = [];
+    const never = [];
+    for (const faction of factions) {
+      const rating = compareRating(faction);
+      let perRoll = 0;
+      if (isActive(faction, state.year)) {
+        const units = chances(work.findTable(tableParams(faction.key, rating, state.year, unitType))).units;
+        for (const modelIndex of subject.models) perRoll += units.get(modelIndex) || 0;
+      }
+      if (perRoll > 0) rolled.push({ faction, rating, perRoll });
+      else never.push({ faction, rating });
+    }
+    rolled.sort((first, second) => second.perRoll - first.perRoll);
+    const label = subject.chassis ? `${subject.label} (all variants)` : subject.label;
+    $('ratx-title').textContent = `${state.year} · who fields the ${label}`;
+    $('c-unit-heading').textContent = `${label} in ${state.year} · ${MEASURES[state.tableMeasure].label}`;
+    $('c-unit-count').textContent = `${rolled.length} of ${factions.length} factions roll it`;
+    const top = rolled.length ? atLeastOne(rolled[0].perRoll, rolls) : 1;
+    $('c-unit-head').innerHTML = `<tr><th scope="col">#</th><th scope="col">Faction</th><th scope="col">Group</th><th scope="col">Rating</th>`
+      + `<th scope="col">${tipLabel(MEASURE_HEADINGS[state.tableMeasure], state.tableMeasure === 'roll' ? 'The chance that one roll on the faction’s table gives this unit, at the rating shown.' : measureTip())}</th>`
+      + `<th scope="col">${tipLabel('1 in', 'On average, how many rolls it takes to get this unit once (100 divided by its chance per roll).')}</th><th scope="col"></th></tr>`;
+    $('c-unit-body').innerHTML = rolled.map((entry, rank) => {
+      const value = atLeastOne(entry.perRoll, rolls);
+      return `<tr><td class="ratx-num ratx-muted">${rank + 1}</td>`
+        + `<td>${esc(factionName(entry.faction, state.year))} <span class="ratx-muted">(${esc(entry.faction.key)})</span></td>`
+        + `<td class="ratx-muted">${esc(historyGroup(entry.faction))}</td><td class="ratx-muted">${esc(entry.rating)}</td>`
+        + `<td><div class="ratx-bar"><div class="ratx-bar-track"><div class="ratx-bar-fill" style="width:${(100 * value / top).toFixed(1)}%"></div></div><span class="ratx-num">${pct(value)}%</span></div></td>`
+        + `<td class="ratx-num ratx-muted">${Math.round(100 / entry.perRoll)}</td>`
+        + `<td class="ratx-row-actions"><button type="button" class="ratx-button-quiet" data-c-table="${esc(entry.faction.key)}" title="Open this faction's Roll table for ${state.year}, found on this unit">Table</button>`
+        + `<button type="button" class="ratx-button-quiet" data-c-years="${esc(entry.faction.key)}" title="Open Unit across years with this unit and this faction">Years</button></td></tr>`;
+    }).join('') || `<tr><td colspan="7" class="ratx-muted">No faction here rolls it in ${state.year}.</td></tr>`;
+    renderCompareWhy(subject, never, unitType);
+  }
+
+  /** Under the ranking: the factions that never roll the unit, grouped by why. */
+  function renderCompareWhy(subject, never, unitType) {
+    const box = $('c-unit-why');
+    box.hidden = never.length === 0;
+    if (never.length === 0) return;
+    const headings = {
+      intro: 'Not in service yet', 'no-chassis': 'No code for this chassis', 'no-model': subject.chassis ? 'A chassis code, but none for its models in service' : 'A chassis code, but none for this model',
+      zero: 'Code set to 0', excluded: 'Ruled out by the unit data', options: 'Filtered out by RAT Generator options',
+      rating: 'Not at this rating', inactive: 'Not in existence', type: 'Another unit type',
+    };
+    const groups = new Map();
+    for (const entry of never) {
+      // A chassis counts as one: the first of its models in service whose reason is not "no model code" speaks for it,
+      // since a chassis code with no model code on any variant is its own case
+      const inService = subject.models.filter((index) => work.models[index].introYear <= state.year);
+      let reason = null;
+      for (const modelIndex of (inService.length ? inService : subject.models.slice(0, 1))) {
+        reason = whyNotRolled(modelIndex, entry.faction.key, [entry.rating], state.year, unitType);
+        if (reason.kind !== 'no-model') break;
+      }
+      const kind = reason.kind;
+      if (!groups.has(kind)) groups.set(kind, { sample: reason.text, factions: [] });
+      groups.get(kind).factions.push(entry.faction);
+    }
+    const items = [...groups.entries()].sort((first, second) => second[1].factions.length - first[1].factions.length).map(([kind, group]) => {
+      const codes = group.factions.map((faction) => `<abbr title="${esc(factionName(faction, state.year))}">${esc(faction.key)}</abbr>`).join(', ');
+      const example = group.factions.length === 1 ? ` <span class="ratx-hint">${esc(group.sample)}</span>` : '';
+      return `<li><strong>${esc(headings[kind] || kind)}</strong> <span class="ratx-hint">${group.factions.length}</span>: ${codes}${example}</li>`;
+    });
+    box.innerHTML = `<p class="ratx-why-head">Never roll it in ${state.year} (${never.length} factions):</p><ul>${items.join('')}</ul>`
+      + '<p class="ratx-hint">Open a faction’s Roll table and type the unit in Find unit for the full reason.</p>';
+  }
+
   // ---------------------------------------------------------------- view: compare factions
   function renderCompare() {
+    // A unit in the Unit box turns the page into "who fields it"; blank keeps the most common units across factions
+    const subject = state.compareUnit ? historySubject(state.compareUnit) : null;
+    $('c-unit').value = state.compareUnit;
+    $('c-scope').value = state.compareScope;
+    $('c-measure').value = state.tableMeasure;
+    $('c-scope-box').hidden = !subject;
+    $('c-group-box').hidden = Boolean(subject);
+    $('c-factions-box').hidden = Boolean(subject) && state.compareScope !== 'listed';
+    $('c-unit-panel').hidden = !subject;
+    $('c-top-panel').hidden = Boolean(subject);
+    if (subject) {
+      setNote('');
+      renderCompareUnit(subject);
+      return;
+    }
+    $('c-unit-why').hidden = true;
+    setNote(state.compareUnit ? `No unit or chassis called "${state.compareUnit}". Pick one from the list.` : '');
+    const rolls = MEASURES[state.tableMeasure].rolls;
     const keys = parseFactionList($('c-factions').value || 'FS, LA, DC, CC, FWL', 8);
     const groupBy = $('c-group').value;
     const ratingChoice = $('c-rating').value;
@@ -3123,15 +3367,16 @@
     });
     const ranked = [...groups.entries()].map(([label, values]) => ({ label, values, mean: values.reduce((a, b) => a + b, 0) / values.length }))
       .sort((a, b) => b.mean - a.mean).slice(0, 20);
-    const maxValue = ranked.reduce((max, row) => Math.max(max, ...row.values), 0) || 1;
+    const maxValue = atLeastOne(ranked.reduce((max, row) => Math.max(max, ...row.values), 0), rolls) || 1;
     $('c-max').textContent = `${pct(maxValue)}%`;
-    $('c-heading').textContent = `${ranked.length} most common ${groupBy === 'chassis' ? 'chassis' : 'models'} across ${columns.length} factions`;
+    $('c-heading').textContent = `${ranked.length} most common ${groupBy === 'chassis' ? 'chassis' : 'models'} across ${columns.length} factions${state.tableMeasure === 'roll' ? '' : ` · ${MEASURES[state.tableMeasure].label}`}`;
     $('c-head').innerHTML = `<tr><th scope="col">${groupBy === 'chassis' ? 'Chassis' : 'Model'}</th>${columns.map((column) =>
       `<th scope="col" style="text-align:center"><abbr title="${esc(factionName(column.faction, state.year))}, rating ${esc(column.rating)}" style="text-decoration:none">${esc(column.faction.key)}</abbr></th>`).join('')}</tr>`;
     $('c-body').innerHTML = ranked.map((row) => `<tr><th scope="row">${esc(row.label)}</th>${row.values.map((value, index) => {
       if (!columns[index].hasTable) return '<td class="ratx-muted">n/a</td>';
-      const color = heatColor(value / maxValue);
-      return `<td class="ratx-num" style="background:${color.background};color:${color.text}">${pct(value)}%</td>`;
+      const shown = atLeastOne(value, rolls);
+      const color = heatColor(shown / maxValue);
+      return `<td class="ratx-num" style="background:${color.background};color:${color.text}">${pct(shown)}%</td>`;
     }).join('')}</tr>`).join('') || '<tr><td class="ratx-muted">No tables for these factions.</td></tr>';
   }
 
@@ -3623,6 +3868,39 @@
     window.addEventListener('scroll', hideChartReadout, { passive: true });
     $('view-history').addEventListener('focusout', () => highlightSeries(null));
     for (const id of ['c-factions', 'c-group', 'c-rating']) $(id).addEventListener('change', render);
+    $('c-unit').addEventListener('change', (event) => {
+      state.compareUnit = event.target.value.trim();
+      // The unit decides the table type, so the Unit type box follows it
+      const subject = historySubject(state.compareUnit);
+      const unitType = subject ? (subject.unitType === 18 ? 9 : subject.unitType) : state.unitType;
+      if (unitType !== state.unitType) { state.unitType = unitType; resetRatGenOptions(); }
+      render();
+    });
+    $('c-scope').addEventListener('change', (event) => { state.compareScope = event.target.value; render(); });
+    for (const id of ['c-measure', 't-measure']) $(id).addEventListener('change', (event) => { state.tableMeasure = event.target.value; render(); });
+    $('c-unit-body').addEventListener('click', (event) => {
+      const tableButton = event.target.closest('[data-c-table]');
+      const yearsButton = event.target.closest('[data-c-years]');
+      if (!tableButton && !yearsButton) return;
+      const subject = historySubject(state.compareUnit);
+      if (!subject) return;
+      const factionKey = (tableButton || yearsButton).dataset[tableButton ? 'cTable' : 'cYears'];
+      if (tableButton) {
+        // The faction's table, found on this unit, at the rating Compare used
+        state.faction = factionKey;
+        state.unitType = subject.unitType === 18 ? 9 : subject.unitType;
+        state.ratings = [compareRating(factionByKey.get(factionKey))];
+        state.query = subject.chassis ? subject.label : work.models[subject.models[0]].key;
+        $('f-query').value = state.query;
+        state.view = 'table';
+      } else {
+        state.historySubjects = [state.compareUnit];
+        if (!state.historyFactions.includes(factionKey)) state.historyFactions.unshift(factionKey);
+        state.view = 'history';
+      }
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
     window.addEventListener('hashchange', () => { readHash(); state.year = clampYear(state.year); render(); });
   }
 
