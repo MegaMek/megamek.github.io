@@ -1,9 +1,10 @@
 """
 Builds the data bundle for MegaMek's Universe Explorer from a checkout of MegaMek/mm-data.
 
-It reads every file in data/universe/factions, data/universe/commands and data/universe/factionDiplomacy and
-writes them into one gzipped JSON file, with every key kept as the file has it. It also copies the faction
-logos and the era badges, which are small. Camo patterns are not copied; the page loads them from mm-data.
+It reads every file in data/universe/factions, data/universe/commands and data/universe/factionDiplomacy, plus
+data/universe/eras.xml, and writes them into one gzipped JSON file, with every key kept as the file has it. It also copies the faction
+logos and the era badges, which are small. Camo patterns are not copied: the bundle lists their file names, and
+the page loads the pictures from mm-data when a faction's camo strip is opened.
 
 Usage:
     python build_universe_data.py <mm-data checkout> <output folder> [<mm-data commit>]
@@ -20,6 +21,7 @@ import json
 import os
 import shutil
 import sys
+import xml.etree.ElementTree as ElementTree
 
 import yaml
 
@@ -31,6 +33,8 @@ FOLDERS = {
 LOGO_FOLDER = "data/images/universe/factions"
 ERA_BADGE_FOLDER = "data/images/universe"
 ERA_BADGE_PREFIX = "era_"
+CAMO_FOLDER = "data/images/camo"
+ERAS_FILE = "data/universe/eras.xml"
 IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
 # What changes on every run even when the data does not; left out when comparing two bundles
 STAMP_KEY = "source"
@@ -64,6 +68,35 @@ def image_names(mm_data, folder, prefix=""):
         if is_file and name.lower().endswith(IMAGE_TYPES) and name.startswith(prefix):
             names.append(name)
     return names
+
+
+def read_eras(mm_data):
+    """The game's eras in file order, each as its tags and their text. A tag used more than once becomes a list."""
+    eras = []
+    for era_node in ElementTree.parse(os.path.join(mm_data, ERAS_FILE)).getroot().iter("era"):
+        era = {}
+        for child in era_node:
+            text = (child.text or "").strip()
+            if child.tag in era:
+                if not isinstance(era[child.tag], list):
+                    era[child.tag] = [era[child.tag]]
+                era[child.tag].append(text)
+            else:
+                era[child.tag] = text
+        eras.append(era)
+    return eras
+
+
+def camo_paths(mm_data):
+    """Every camo picture, as its path inside the camo folder with forward slashes, sorted."""
+    full_folder = os.path.join(mm_data, CAMO_FOLDER)
+    paths = []
+    for folder, _subfolders, names in os.walk(full_folder):
+        for name in names:
+            if name.lower().endswith(IMAGE_TYPES):
+                relative = os.path.relpath(os.path.join(folder, name), full_folder)
+                paths.append(relative.replace(os.sep, "/"))
+    return sorted(paths)
 
 
 def read_bytes(path):
@@ -123,10 +156,11 @@ def main():
         "factions": read_folder(mm_data, FOLDERS["factions"]),
         "commands": read_folder(mm_data, FOLDERS["commands"]),
         "diplomacy": read_folder(mm_data, FOLDERS["diplomacy"]),
+        "eras": {"file": ERAS_FILE, "list": read_eras(mm_data)},
         "images": {
             "logoFolder": LOGO_FOLDER, "logos": logos,
             "eraBadgeFolder": ERA_BADGE_FOLDER, "eraBadges": era_badges,
-            "camoFolder": "data/images/camo",
+            "camoFolder": CAMO_FOLDER, "camos": camo_paths(mm_data),
         },
     }
 
@@ -138,7 +172,8 @@ def main():
     badges_changed = sync_images(mm_data, ERA_BADGE_FOLDER, era_badges, os.path.join(output, "eras"))
 
     print(f"factions: {len(bundle['factions'])}, commands: {len(bundle['commands'])}, "
-          f"diplomacy files: {len(bundle['diplomacy'])}, logos: {len(logos)}, era badges: {len(era_badges)}")
+          f"diplomacy files: {len(bundle['diplomacy'])}, logos: {len(logos)}, era badges: {len(era_badges)}, "
+          f"camo names: {len(bundle['images']['camos'])}")
     print(f"data changed: {data_changed}, logos changed: {logos_changed}, era badges changed: {badges_changed}")
     print(f"changed={'true' if (data_changed or logos_changed or badges_changed) else 'false'}")
     return 0

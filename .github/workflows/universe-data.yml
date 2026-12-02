@@ -1,7 +1,7 @@
 name: Update Universe Explorer data
 
 # Rebuilds rat/data/universe from MegaMek/mm-data: the faction, command and diplomacy files in one bundle, plus the
-# faction logos and era badges. The script only rewrites what changed, so most runs commit nothing.
+# faction logos and era badges, and the list of camo file names. The script only rewrites what changed, so most runs commit nothing.
 
 on:
   schedule:
@@ -28,11 +28,14 @@ jobs:
         with:
           repository: MegaMek/mm-data
           path: incoming-mm-data
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
+            data/universe/eras.xml
             data/universe/factions
             data/universe/commands
             data/universe/factionDiplomacy
             data/images/universe
+            data/images/camo
 
       - name: Build the bundle
         id: build

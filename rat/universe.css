@@ -1,0 +1,100 @@
+/*
+ * MegaMek's Universe Explorer: the sections and the Factions section. Loaded after rat.css and built on its tokens
+ * (colours, corner-bracket frames, panels), so the Factions pages look like the Units ones.
+ */
+
+/* An element marked hidden stays hidden, whatever display its class gives it */
+.ratx [hidden] { display: none !important; }
+
+/* The site's stylesheet gives every list item an icon bullet (ul li::before). Lists laid out as rows, chips or
+   buttons do not want one. */
+.ux-list li::before, .ux-tags li::before, .ux-chips li::before, .ux-plain li::before,
+.ratx-cf-list li::before, .ratx-edits-list li::before { content: none; margin: 0; padding: 0; }
+
+/* Each section is a column of panels, spaced like the page itself */
+.ratx-section-body { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.ratx-sections button.ratx-section {
+  border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer; font: inherit;
+  text-transform: inherit; letter-spacing: inherit;
+}
+.ratx-sections button.ratx-section:hover { color: var(--text-color); }
+
+/* List on the left, the faction's page on the right; one column on a narrow screen */
+.ux-layout { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .ux-layout { grid-template-columns: minmax(0, 1fr); } }
+.ux-list-panel { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 12px; max-height: calc(100vh - 24px); }
+@media (max-width: 900px) { .ux-list-panel { position: static; max-height: none; } }
+.ux-list { overflow-y: auto; min-height: 120px; margin: 0 -8px; padding: 0 8px; }
+@media (max-width: 900px) { .ux-list { max-height: 320px; } }
+.ux-list ul { list-style: none; margin: 0 0 10px; padding: 0; }
+.ratx h3.ux-group { margin: 6px 0 4px; font-size: 12px; color: var(--text-color-secondary); }
+.ux-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 6px; border: 0; background: none;
+  color: var(--text-color); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.ux-item:hover { background: var(--background-highlight); }
+.ux-item.is-current { background: var(--bt-yellow-background); color: var(--bt-yellow); }
+.ux-item.is-gone, .ux-chip.is-gone { opacity: 0.5; }
+
+/* Logo, or the faction's colour as a square */
+.ux-emblem { flex: none; object-fit: contain; }
+.ux-emblem.is-small { width: 22px; height: 22px; }
+.ux-emblem.is-large { width: 96px; height: 96px; }
+.ux-swatch { display: inline-block; border: 1px solid rgba(255, 255, 255, 0.25); vertical-align: middle; }
+
+/* The faction's page */
+.ux-detail { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.ux-detail .ratx-help { margin: 0 0 8px !important; }
+.ux-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px 18px; align-items: center; }
+.ux-head .ux-facts { grid-column: 1 / -1; }
+.ratx h2.ux-name { font-size: clamp(22px, 3vw, 30px); line-height: 1.15; }
+.ux-head-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+@media (max-width: 640px) { .ux-head { grid-template-columns: auto minmax(0, 1fr); } .ux-head-side { grid-column: 1 / -1; align-items: flex-start; } }
+.ux-era { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-color-secondary); }
+.ux-era img { width: 28px; height: 28px; object-fit: contain; }
+.ux-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 20px; margin: 0; }
+.ux-facts dt, .ux-value-map dt {
+  font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--text-color-tertiary);
+}
+.ux-facts dd { margin: 2px 0 0; font-size: 15px; }
+.ux-gone { margin-left: 6px; padding: 1px 6px; font-size: 11px; background: var(--background-color-light); color: var(--damaged); }
+.ux-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; color: var(--text-color-tertiary); }
+.ratx a.ux-link { text-decoration: none; border-bottom: 1px dotted var(--text-color-tertiary); }
+.ux-chain { margin: 0 !important; line-height: 1.9; }
+
+.ux-tags, .ux-chips, .ux-plain { list-style: none; margin: 0; padding: 0; }
+.ux-tags { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 6px 20px; font-size: 14px; }
+.ux-tag { display: inline-block; margin-right: 6px; padding: 1px 6px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; background: #333; color: var(--bt-yellow); }
+.ux-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ratx a.ux-chip { display: inline-block; padding: 4px 9px; font-size: 13px; text-decoration: none; background: var(--background-color-light); border: 1px solid var(--border-color); }
+.ratx a.ux-chip:hover { border-color: var(--bt-yellow); }
+.ux-plain { font-size: 14px; line-height: 1.6; }
+.ux-plain li.ux-now { color: var(--bt-yellow); }
+.ux-scroll-short { max-height: 300px; overflow-y: auto; }
+.ux-detail .ratx-editor-sub { margin: 14px 0 6px; }
+
+/* Camo strip: pictures are fetched from mm-data when the strip is opened */
+.ux-camo > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; cursor: pointer; }
+.ux-camo > summary h2 { display: inline; }
+.ux-camo-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px 10px; margin-top: 12px; }
+.ux-camo-strip figure { margin: 0; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.ux-camo-strip img { width: 84px; height: 72px; object-fit: cover; border: 1px solid var(--border-color); background: #111; }
+.ux-camo-strip figcaption { font-size: 11px; line-height: 1.25; text-align: center; color: var(--text-color-secondary); overflow-wrap: anywhere; }
+.ux-camo-strip button { grid-column: 1 / -1; justify-self: start; }
+
+/* All fields: every key in the file */
+.ux-fields-help { padding: 10px 20px 0; }
+.ux-fields th[scope="row"] { vertical-align: top; white-space: nowrap; }
+.ux-fields code { font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--bt-yellow); background: none; }
+.ux-fields td { vertical-align: top; }
+.ux-value { font-size: 14px; overflow-wrap: anywhere; min-width: 200px; }
+.ux-note { font-size: 13px; color: var(--text-color-secondary); min-width: 220px; max-width: 420px; }
+.ux-default td, .ux-default th { opacity: 0.8; }
+.ux-value-list { margin: 0; padding-left: 20px; max-height: 240px; overflow-y: auto; }
+.ux-value-list li { margin: 2px 0; }
+.ux-value-map { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; }
+.ux-value-map > div { display: contents; }
+.ux-value-map dd { margin: 0; }
+.ux-pair { display: inline-block; margin-right: 10px; white-space: nowrap; }
+.ux-pair-name { color: var(--text-color-tertiary); font-size: 0.85em; }

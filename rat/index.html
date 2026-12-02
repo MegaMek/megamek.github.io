@@ -7,20 +7,25 @@ description: "The data behind MegaMek's universe, in plain form: which units eac
 stylesheets:
   - "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;800&family=Roboto+Condensed:wght@400;700;800&display=swap"
   - "/rat/rat.css"
+  - "/rat/universe.css"
   - "/assets/css/explorers.css"
 scripts:
   - "/rat/ratgen.js"
   - "/rat/rat.js"
+  - "/rat/universe.js"
 ---
 <div class="ratx" id="ratx">
   <div class="ratx-sections-bar">
     <p class="ratx-brand">MegaMek's Universe Explorer</p>
     <nav class="ratx-sections" aria-label="Sections">
-      <span class="ratx-section is-current" aria-current="page">Units</span>
-      <span class="ratx-section is-soon" title="Every faction and command: its years, capital, leaders, rating scale, who it borrows units from, and every field in its file. Coming next.">Factions <small>soon</small></span>
-      <span class="ratx-section is-soon" title="Who is at war or allied in a given year, from the faction diplomacy files. Coming after Factions.">Wars and alliances <small>soon</small></span>
+      <button type="button" class="ratx-section is-current" data-section="units" aria-current="page">Units</button>
+      <button type="button" class="ratx-section" data-section="factions">Factions</button>
+      <span class="ratx-section is-soon" title="Who is at war or allied in a given year, as a timeline. Coming next. Each faction's page already lists its own wars and alliances.">Wars and alliances <small>soon</small></span>
     </nav>
   </div>
+
+  <!-- Section: Units. Everything down to the Factions section belongs to it. -->
+  <div class="ratx-section-body" id="section-units">
   <header class="ratx-header">
     <div>
       <p class="ratx-eyebrow">Units · random assignment tables</p>
@@ -415,8 +420,40 @@ scripts:
     </fieldset>
   </section>
 
+  </div>
+
+  <!-- Section: Factions. Built by universe.js from rat/data/universe/universe.json.gz -->
+  <div class="ratx-section-body" id="section-factions" hidden>
+    <header class="ratx-header">
+      <div>
+        <p class="ratx-eyebrow">Factions and commands</p>
+        <h1 id="ux-title">Factions</h1>
+        <p class="ratx-sub">Every faction and command in MegaMek's data, with every field its file holds. Set a year to see names, capitals and leaders as they were then.</p>
+      </div>
+    </header>
+    <p class="ratx-status" id="ux-status" role="status">Loading faction data…</p>
+    <div class="ux-layout" id="ux-layout" hidden>
+      <aside class="ratx-panel ux-list-panel" aria-label="Faction list">
+        <div class="ratx-field">
+          <label for="ux-year">Year</label>
+          <div class="ratx-year">
+            <input id="ux-year" type="number" inputmode="numeric">
+            <input id="ux-year-range" type="range" aria-label="Year slider">
+          </div>
+        </div>
+        <div class="ratx-field">
+          <label for="ux-search">Find a faction</label>
+          <input id="ux-search" type="search" autocomplete="off" spellcheck="false" placeholder="Name or code, e.g. Davion or FS">
+        </div>
+        <label class="ratx-check ratx-check-small"><input type="checkbox" id="ux-active-only" checked> Only factions that exist in this year</label>
+        <div id="ux-list" class="ux-list"></div>
+      </aside>
+      <article class="ux-detail" id="ux-detail" aria-live="polite"></article>
+    </div>
+  </div>
+
   <footer class="ratx-panel ratx-about">
-    <h2>How these numbers are made</h2>
+    <h2 id="ratx-about-title">How these numbers are made</h2>
     <div class="ratx-about-grid">
       <section>
         <h3>Where the data comes from</h3>

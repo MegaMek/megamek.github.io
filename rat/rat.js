@@ -121,25 +121,6 @@
 
   const loadInputs = () => loadJson('inputs.json.gz');
 
-  // The universe bundle: every faction, command and diplomacy file of mm-data, every key as written, built by
-  // .github/scripts/build_universe_data.py. The Units section does not need it, so it loads after the page is up
-  // and a failure only costs the line that reports it. The Factions and Wars sections will read from it.
-  let universe = null;
-  async function loadUniverse() {
-    const facts = $('ratx-universe-build');
-    try {
-      universe = await loadJson('universe/universe.json.gz');
-      let entries = 0;
-      for (const file of universe.diplomacy) for (const list of Object.values(file.data)) entries += Array.isArray(list) ? list.length : 0;
-      const rows = [['Universe data', `mm-data ${universe.source.commit.slice(0, 7) || 'unknown'}`],
-        ['Factions', universe.factions.length], ['Commands', universe.commands.length],
-        ['Wars, alliances and other diplomacy entries', entries], ['Faction logos', universe.images.logos.length]];
-      facts.innerHTML = rows.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('');
-    } catch (error) {
-      facts.innerHTML = `<div><dt>Universe data</dt><dd>not loaded (${esc(error.message)})</dd></div>`;
-    }
-  }
-
   // ---------------------------------------------------------------- helpers
   const eras = () => inputs.eras;
   const firstYear = () => eras()[0];
@@ -292,6 +273,9 @@
     if (state.view === 'history') { params.set('unit', state.historySubjects.join('~')); params.set('hf', state.historyFactions.join(',')); if (!state.historySameScale) params.set('hs', '0'); if (state.historyCombine) params.set('hc', '1'); if (state.historyStyle !== 'lines') params.set('hst', state.historyStyle); if (state.historyMeasure !== 'roll') params.set('hm', state.historyMeasure); }
     if (state.view === 'compare') params.set('cf', $('c-factions').value);
     if (state.editing !== null && work.models[state.editing]) params.set('edit', work.models[state.editing].key);
+    // sec and fac belong to the Factions section (universe.js); keep them when this page rewrites the address
+    const current = new URLSearchParams(location.hash.slice(1));
+    for (const kept of ['sec', 'fac']) if (current.has(kept)) params.set(kept, current.get(kept));
     history.replaceState(null, '', `#${params}`);
   }
 
@@ -3543,9 +3527,11 @@
     $('ratx-build').innerHTML = buildFacts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('');
     $('ratx-filters').hidden = false;
     attachFieldTips();
+    // The Factions section (universe.js) offers a jump to a faction's Roll table only when the unit data has it
+    window.ratxUnitFactionKeys = new Set(factionByKey.keys());
+    window.dispatchEvent(new Event('ratx-units-ready'));
     wireEvents();
     render();
-    loadUniverse();
     if (state.editing !== null) $('t-editor').scrollIntoView({ block: 'start' });
   }
 

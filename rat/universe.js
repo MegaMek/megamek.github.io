@@ -1,0 +1,608 @@
+/*
+ * MegaMek's Universe Explorer: the section bar and the Factions section.
+ *
+ * Reads rat/data/universe/universe.json.gz, built from MegaMek/mm-data by .github/scripts/build_universe_data.py. The
+ * bundle holds every faction, command and diplomacy file with every key as written and every value as text. This
+ * file never drops a key: a faction's page ends with an "All fields" table that lists each one, known here or not.
+ *
+ * The Units section is rat.js. The two share only the page address: this file owns "sec" and "fac", rat.js owns the
+ * rest and keeps these two when it rewrites the address. The year is rat.js's "year", so both sections agree on it.
+ */
+(() => {
+  'use strict';
+
+  const root = document.getElementById('ratx');
+  const DATA_URL = root.dataset.data || 'data/';
+  const MM_DATA_FILE = 'https://github.com/MegaMek/mm-data/blob/main/';
+  // Camo pictures stay in mm-data and are fetched from it when a camo strip is opened
+  const MM_DATA_RAW = 'https://raw.githubusercontent.com/MegaMek/mm-data/main/';
+  const GROUPS = ['Inner Sphere', 'Clans', 'Periphery', 'Minor and other'];
+  const DEFAULT_YEAR = 3151;
+  const FIRST_YEAR = 2100;
+  const LAST_YEAR = 3160;
+  const CAMO_FIRST_SHOWN = 48;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (text) => String(text).replace(/[&<>"']/g,
+    (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+
+  // ---------------------------------------------------------------- what each key and tag means
+  // Checked against megamek.common.universe.Faction2 and FactionTag, and mekhq.campaign.universe.Faction.
+  const KEY_NOTES = {
+    key: 'The faction\'s code. Era files, unit files and saved games name the faction by it.',
+    name: 'Its name. Later names are in nameChanges.',
+    sucsCodes: 'Its codes in the SUCS star-map data. Used by the tool that imports that data. An empty list means none is known.',
+    nameChanges: 'The year a new name starts, and the name.',
+    aliases: 'The year, and another code this same faction went by after a rename. Not used for mergers of two factions.',
+    capital: 'Its capital world.',
+    capitalChanges: 'The year the capital moved, and the new capital.',
+    yearsActive: 'When it exists. Not set means it always exists.',
+    successor: 'The faction that follows it.',
+    tags: 'Labels the game reads. Each one is explained under Tags above.',
+    color: 'Its colour on the star map.',
+    icon: 'Its logo, a file in data/images/universe/factions.',
+    iconChanges: 'The year the logo changes, and the new file.',
+    logo: 'An older key for the logo. The game reads icon first.',
+    logoChanges: 'An older key for logo changes.',
+    background: 'The background picture for its force icons, in data/images/force/Pieces/Backgrounds.',
+    backgroundChanges: 'The year that background changes, and the new file.',
+    camos: 'Its default camo: a folder, or one picture, in data/images/camo.',
+    camosChanges: 'The year the default camo changes, and the new folder or picture.',
+    nameGenerator: 'Which name lists give its people their random names.',
+    eraMods: 'One number per era, from the Age of War on. MekHQ adds it to repair, refit and maintenance rolls. A year past the end of the list uses the last number.',
+    ratingLevels: 'Its equipment rating scale, lowest first. Not set: it uses a parent faction\'s scale. One value: it sits at that level of the parent\'s scale.',
+    fallBackFactions: 'The factions it borrows from when it has no data of its own, such as unit availability. Tried in this order.',
+    preInvasionHonorRating: 'Its honour rating before the Clan Invasion.',
+    postInvasionHonorRating: 'Its honour rating after the Clan Invasion.',
+    formationBaseSize: 'How many units make its smallest formation: a lance, a Star or a Level II. Not set: its parent\'s value, else 5 for a Clan and 4 for anyone else.',
+    formationGrouping: 'How many formations make the next size up, such as lances in a company. Not set: its parent\'s value.',
+    rankSystem: 'Which rank table its people use. Not set: CLAN for a Clan, SLDF for anyone else.',
+    factionLeaders: 'Its leaders over time.',
+    usesMercenaries: 'The year, and whether it hires mercenaries from then. MekHQ checks it when it picks employers and targets for contracts.',
+    aresConventionsSignatory: 'The year, and whether it follows the Ares Conventions from then. Not set means it does not.',
+  };
+  const TAG_NOTES = {
+    IS: 'Inner Sphere.',
+    PERIPHERY: 'Periphery.',
+    DEEP_PERIPHERY: 'Deep Periphery.',
+    CLAN: 'A Clan.',
+    PIRATE: 'Pirates.',
+    MERC: 'A major mercenary band.',
+    TRADER: 'A major trading company.',
+    SUPER: 'A super power, such as the Terran Hegemony or the first Star League.',
+    MAJOR: 'A major power, such as a Great House or an Inner Sphere Clan.',
+    MINOR: 'Limited to one star system, or part of one planet.',
+    SMALL: 'An independent world or small state.',
+    REBEL: 'In rebellion against its parent faction.',
+    INACTIVE: 'Not openly acting in politics or war, like ComStar before the Clan Invasion.',
+    ABANDONED: 'Stands for empty space.',
+    CHAOS: 'Stands for space with no single government.',
+    GENERATED: 'Made on the fly for one campaign.',
+    HIDDEN: 'Hidden from view in the game.',
+    SPECIAL: 'A code not meant for players to pick.',
+    PLAYABLE: 'A campaign can be played as this faction.',
+    NOBLE: 'An independent noble.',
+    PLANETARY_GOVERNMENT: 'An independent planetary government.',
+    CORPORATION: 'An independent corporation.',
+    STINGY: 'Tends to pay less for contracts.',
+    GENEROUS: 'Tends to pay more for contracts.',
+    CONTROLLING: 'Keeps tight command rights over mercenaries.',
+    LENIENT: 'Gives mercenaries looser command rights.',
+    BATCHALL: 'Performs batchall.',
+    AGGREGATE: 'Stands for many separate groups at once, as "pirates" stands for every pirate band.',
+    MILITIA: 'A planetary defence militia. Its forces are generated as garrisons.',
+  };
+  const DIPLOMACY_WORDS = {
+    wars: { title: 'Wars', verb: 'at war with' },
+    alliances: { title: 'Alliances', verb: 'allied with' },
+    rivalries: { title: 'Rivalries', verb: 'rival of' },
+  };
+  const IMAGE_FILE = /\.(png|jpe?g|gif|svg|webp)$/i;
+
+  // ---------------------------------------------------------------- the page address
+  const hashParams = () => new URLSearchParams(location.hash.slice(1));
+
+  /** Changes address parameters; a null value removes one. rat.js and this file both react to the change. */
+  function setHash(changes) {
+    const params = hashParams();
+    for (const [name, value] of Object.entries(changes)) {
+      if (value === null || value === undefined || value === '') params.delete(name);
+      else params.set(name, value);
+    }
+    location.hash = params.toString();
+  }
+
+  const currentSection = () => (hashParams().get('sec') === 'factions' ? 'factions' : 'units');
+  const clampYear = (year) => Math.min(LAST_YEAR, Math.max(FIRST_YEAR, Math.round(year)));
+  const currentYear = () => clampYear(Number(hashParams().get('year')) || DEFAULT_YEAR);
+
+  // ---------------------------------------------------------------- the bundle
+  let universe = null;
+  const entryByKey = new Map(); // code -> { key, data, file, isCommand }
+  let diplomacy = [];           // { kind, name, start, end, factions: [codes], file }
+  let contained = [];           // { host, contained, start, end, fraction, opponents, file }
+  let neutrals = [];            // { faction, exceptions: [[codes]], file }
+
+  async function loadJson(fileName) {
+    const response = await fetch(`${DATA_URL}${fileName}`);
+    if (!response.ok) throw new Error(`Could not load ${fileName}`);
+    let bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  const asList = (value) => (Array.isArray(value) ? value : []);
+  const yearOf = (dateText) => (dateText ? Number(String(dateText).slice(0, 4)) : null);
+
+  /**
+   * Flattens the diplomacy files. In a war, alliance or rivalry each "party" is a group of factions that are all at
+   * war with, allied with or rivals of each other (MekHQ's FactionDiplomacyLoader); a party may carry its own dates.
+   */
+  function indexDiplomacy() {
+    for (const file of universe.diplomacy) {
+      for (const kind of ['wars', 'alliances']) {
+        for (const entry of asList(file.data[kind])) {
+          for (const party of asList(entry.parties)) {
+            diplomacy.push({
+              kind, name: entry.name || '', start: party.start || entry.start || '', end: party.end || entry.end || '',
+              factions: asList(party.factions), file: file.file,
+            });
+          }
+        }
+      }
+      for (const rivalry of asList(file.data.rivalries)) {
+        diplomacy.push({ kind: 'rivalries', name: '', start: rivalry.start || '', end: rivalry.end || '', factions: asList(rivalry.factions), file: file.file });
+      }
+      for (const entry of asList(file.data.containedFactions)) contained.push({ ...entry, file: file.file });
+      for (const entry of asList(file.data.neutralFactions)) {
+        neutrals.push({ faction: entry.faction, exceptions: asList(entry.exceptions).map((party) => asList(party.factions)), file: file.file });
+      }
+    }
+  }
+
+  function indexBundle() {
+    for (const [list, isCommand] of [[universe.factions, false], [universe.commands, true]]) {
+      for (const entry of list) {
+        const key = entry.data.key;
+        if (key) entryByKey.set(key, { key, data: entry.data, file: entry.file, isCommand });
+      }
+    }
+    indexDiplomacy();
+  }
+
+  // ---------------------------------------------------------------- reading a faction for a year
+  /** The value in effect in a year from a "year: value" map, or the fallback before the first year. */
+  function valueInYear(changes, year, fallback) {
+    let value = fallback;
+    let best = -Infinity;
+    for (const [changeYear, changed] of Object.entries(changes || {})) {
+      const numericYear = Number(changeYear);
+      if (numericYear <= year && numericYear > best) { best = numericYear; value = changed; }
+    }
+    return value;
+  }
+
+  const nameIn = (entry, year) => valueInYear(entry.data.nameChanges, year, entry.data.name || entry.key);
+
+  /** Whether it exists in a year. No yearsActive means always, as the game reads it. */
+  function existsIn(entry, year) {
+    const ranges = asList(entry.data.yearsActive);
+    if (ranges.length === 0) return true;
+    for (const range of ranges) {
+      const start = Number(range.start) || -Infinity;
+      const end = Number(range.end) || Infinity;
+      if (year >= start && year <= end) return true;
+    }
+    return false;
+  }
+
+  function yearsText(entry) {
+    const ranges = asList(entry.data.yearsActive);
+    if (ranges.length === 0) return 'always (no years set)';
+    return ranges.map((range) => `${range.start || 'the start'} to ${range.end || 'the end of the data'}`).join(', and ');
+  }
+
+  function groupOf(entry) {
+    const tags = asList(entry.data.tags);
+    if (tags.includes('CLAN')) return 'Clans';
+    if (tags.includes('PERIPHERY') || tags.includes('DEEP_PERIPHERY')) return 'Periphery';
+    if (tags.includes('MINOR')) return 'Minor and other';
+    return 'Inner Sphere';
+  }
+
+  /** A command belongs to the faction whose code comes before its first dot: FWL.MM belongs to FWL. */
+  const parentOfCommand = (key) => key.slice(0, key.indexOf('.'));
+  function commandsOf(key) {
+    const commands = [];
+    for (const entry of entryByKey.values()) if (entry.isCommand && parentOfCommand(entry.key) === key) commands.push(entry);
+    return commands;
+  }
+
+  function colorOf(entry) {
+    const color = entry.data.color;
+    if (!color || color.red === undefined) return null;
+    return `rgb(${Number(color.red) || 0}, ${Number(color.green) || 0}, ${Number(color.blue) || 0})`;
+  }
+
+  /** The logo for a year, if the bundle has the file; a command without one shows its faction's. */
+  function logoOf(entry, year) {
+    const file = valueInYear(entry.data.iconChanges, year, entry.data.icon);
+    if (file && universe.images.logos.includes(file)) return `${DATA_URL}universe/logos/${encodeURIComponent(file)}`;
+    if (entry.isCommand) {
+      const parent = entryByKey.get(parentOfCommand(entry.key));
+      if (parent) return logoOf(parent, year);
+    }
+    return null;
+  }
+
+  /** A logo, or the faction's colour as a square, or a plain square. */
+  function emblem(entry, year, sizeClass) {
+    const logo = logoOf(entry, year);
+    if (logo) return `<img class="ux-emblem ${sizeClass}" src="${esc(logo)}" alt="" loading="lazy">`;
+    const color = colorOf(entry);
+    return `<span class="ux-emblem ux-swatch ${sizeClass}" style="background:${color || '#555'}" aria-hidden="true"></span>`;
+  }
+
+  function leaderIn(entry, year) {
+    for (const leader of asList(entry.data.factionLeaders)) {
+      const start = Number(leader.startYear) || -Infinity;
+      const end = Number(leader.endYear) || Infinity;
+      if (year >= start && year < end) return leader;
+    }
+    return null;
+  }
+  const leaderName = (leader) => [leader.title, leader.firstName, leader.surname].filter(Boolean).join(' ');
+
+  // ---------------------------------------------------------------- the list
+  function renderList() {
+    const year = currentYear();
+    const query = $('ux-search').value.trim().toLowerCase();
+    const activeOnly = $('ux-active-only').checked;
+    const picked = hashParams().get('fac');
+    const groups = new Map(GROUPS.map((name) => [name, []]));
+    for (const entry of entryByKey.values()) {
+      if (entry.isCommand) continue; // commands are reached from their faction's page
+      if (activeOnly && !existsIn(entry, year) && entry.key !== picked) continue;
+      const label = `${nameIn(entry, year)} (${entry.key})`;
+      if (query && !label.toLowerCase().includes(query) && !String(entry.data.name || '').toLowerCase().includes(query)) continue;
+      groups.get(groupOf(entry)).push({ entry, label });
+    }
+    const html = [];
+    let total = 0;
+    for (const [group, members] of groups) {
+      if (members.length === 0) continue;
+      total += members.length;
+      members.sort((first, second) => first.label.localeCompare(second.label));
+      html.push(`<h3 class="ux-group">${esc(group)} <span class="ratx-hint">${members.length}</span></h3><ul>`
+        + members.map(({ entry, label }) => `<li><button type="button" class="ux-item${entry.key === picked ? ' is-current' : ''}${existsIn(entry, year) ? '' : ' is-gone'}" data-faction="${esc(entry.key)}">`
+          + `${emblem(entry, year, 'is-small')}<span>${esc(label)}</span></button></li>`).join('')
+        + '</ul>');
+    }
+    $('ux-list').innerHTML = html.join('') || '<p class="ratx-muted">No faction matches.</p>';
+    return total;
+  }
+
+  // ---------------------------------------------------------------- a faction's page
+  const link = (key, year) => {
+    const entry = entryByKey.get(key);
+    if (!entry) return `<span class="ux-code" title="No file for this code in the data">${esc(key)}</span>`;
+    return `<a href="#" class="ux-link" data-faction="${esc(key)}">${esc(nameIn(entry, year))} <span class="ux-code">${esc(key)}</span></a>`;
+  };
+
+  /** The chain of factions it borrows from: its own list, then each of theirs, without going round in circles. */
+  function borrowChain(entry, year) {
+    const seen = new Set([entry.key]);
+    const steps = [];
+    let current = asList(entry.data.fallBackFactions);
+    while (current.length && steps.length < 8) {
+      steps.push(current.map((key) => link(key, year)).join(' + '));
+      const next = [];
+      for (const key of current) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const parent = entryByKey.get(key);
+        for (const parentKey of asList(parent ? parent.data.fallBackFactions : [])) if (!seen.has(parentKey) && !next.includes(parentKey)) next.push(parentKey);
+      }
+      current = next;
+    }
+    return steps;
+  }
+
+  function fact(label, valueHtml) {
+    return `<div><dt>${esc(label)}</dt><dd>${valueHtml}</dd></div>`;
+  }
+
+  function summaryHtml(entry, year) {
+    const data = entry.data;
+    const facts = [];
+    facts.push(fact('Exists', esc(yearsText(entry)) + (existsIn(entry, year) ? '' : ` <span class="ux-gone">not in ${year}</span>`)));
+    const capital = valueInYear(data.capitalChanges, year, data.capital);
+    if (capital) facts.push(fact(`Capital in ${year}`, esc(capital)));
+    const leader = leaderIn(entry, year);
+    if (leader) facts.push(fact(`Leader in ${year}`, esc(leaderName(leader))));
+    if (entry.isCommand) {
+      const parent = parentOfCommand(entry.key);
+      facts.push(fact('Command of', link(parent, year)));
+    }
+    const scale = asList(data.ratingLevels);
+    facts.push(fact('Equipment ratings', scale.length ? esc(scale.join(' · ')) : '<span class="ratx-muted">not set: it uses a parent\'s scale</span>'));
+    if (data.successor) facts.push(fact('Followed by', link(data.successor, year)));
+    if (data.rankSystem) facts.push(fact('Rank table', esc(data.rankSystem)));
+    const hires = valueInYear(data.usesMercenaries, year, null);
+    if (hires !== null) facts.push(fact(`Hires mercenaries in ${year}`, hires === 'true' ? 'yes' : 'no'));
+    return `<dl class="ux-facts">${facts.join('')}</dl>`;
+  }
+
+  function tagsHtml(entry) {
+    const tags = asList(entry.data.tags);
+    if (tags.length === 0) return '';
+    return `<section class="ratx-panel"><h2>Tags</h2><ul class="ux-tags">`
+      + tags.map((tag) => `<li><span class="ux-tag">${esc(tag)}</span> ${esc(TAG_NOTES[tag] || 'No note for this tag yet.')}</li>`).join('')
+      + '</ul></section>';
+  }
+
+  function borrowHtml(entry, year) {
+    const steps = borrowChain(entry, year);
+    if (steps.length === 0) return '';
+    return `<section class="ratx-panel"><h2>Borrows from</h2>`
+      + '<p class="ratx-help">Where it has no data of its own, such as a unit\'s availability, the game uses these factions\' data, nearest first.</p>'
+      + `<p class="ux-chain">${steps.join(' <span class="ratx-lineage-arrow" aria-hidden="true">&rarr;</span> ')}</p></section>`;
+  }
+
+  function leadersHtml(entry, year) {
+    const leaders = asList(entry.data.factionLeaders);
+    if (leaders.length === 0) return '';
+    const current = leaderIn(entry, year);
+    return `<section class="ratx-panel ratx-flush"><div class="ratx-panel-head"><h2>Leaders</h2><span class="ratx-hint">${leaders.length}</span></div>`
+      + '<div class="ratx-scroll ux-scroll-short"><table class="ratx-table"><thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Title</th><th scope="col">Name</th></tr></thead><tbody>'
+      + leaders.map((leader) => `<tr class="${leader === current ? 'is-editing' : ''}"><td class="ratx-num">${esc(leader.startYear || '')}</td><td class="ratx-num">${esc(leader.endYear || '')}</td>`
+        + `<td>${esc(leader.title || '')}</td><td>${esc([leader.firstName, leader.surname].filter(Boolean).join(' '))}</td></tr>`).join('')
+      + '</tbody></table></div></section>';
+  }
+
+  function commandsHtml(entry, year) {
+    const commands = commandsOf(entry.key);
+    if (commands.length === 0) return '';
+    commands.sort((first, second) => nameIn(first, year).localeCompare(nameIn(second, year)));
+    return `<section class="ratx-panel"><h2>Commands <span class="ratx-hint">${commands.length}</span></h2><ul class="ux-chips">`
+      + commands.map((command) => `<li><a href="#" class="ux-chip${existsIn(command, year) ? '' : ' is-gone'}" data-faction="${esc(command.key)}">${esc(nameIn(command, year))} <span class="ux-code">${esc(command.key)}</span></a></li>`).join('')
+      + '</ul></section>';
+  }
+
+  const datesText = (start, end) => {
+    if (!start && !end) return 'always';
+    return `${start || 'the start'} to ${end || 'the end of the data'}`;
+  };
+  const inYear = (start, end, year) => (yearOf(start) === null || yearOf(start) <= year) && (yearOf(end) === null || yearOf(end) >= year);
+
+  function diplomacyHtml(entry, year) {
+    const key = entry.key;
+    const blocks = [];
+    for (const [kind, words] of Object.entries(DIPLOMACY_WORDS)) {
+      const rows = diplomacy.filter((item) => item.kind === kind && item.factions.includes(key))
+        .sort((first, second) => String(first.start).localeCompare(String(second.start)));
+      if (rows.length === 0) continue;
+      blocks.push(`<h3 class="ratx-editor-sub">${words.title} <span class="ratx-hint">${rows.length}</span></h3><div class="ratx-scroll ux-scroll-short"><table class="ratx-table"><thead><tr>`
+        + `<th scope="col">When</th><th scope="col">Name</th><th scope="col">${esc(words.verb[0].toUpperCase() + words.verb.slice(1))}</th></tr></thead><tbody>`
+        + rows.map((item) => `<tr class="${inYear(item.start, item.end, year) ? 'is-editing' : ''}"><td>${esc(datesText(item.start, item.end))}</td><td>${esc(item.name)}</td>`
+          + `<td>${item.factions.filter((other) => other !== key).map((other) => link(other, year)).join(', ') || '<span class="ratx-muted">no other faction: an internal one</span>'}</td></tr>`).join('')
+        + '</tbody></table></div>');
+    }
+    const hosts = contained.filter((item) => item.contained === key);
+    const guests = contained.filter((item) => item.host === key);
+    if (hosts.length || guests.length) {
+      const line = (item, other, words) => `<li class="${inYear(item.start, item.end, year) ? 'ux-now' : ''}">${words} ${link(other, year)}, ${esc(datesText(item.start, item.end))}`
+        + `${item.fraction ? `, taking ${esc(item.fraction)} of its border` : ''}${asList(item.opponents).length ? `, fighting only ${asList(item.opponents).map((code) => link(code, year)).join(', ')}` : ''}</li>`;
+      blocks.push('<h3 class="ratx-editor-sub">Inside another faction\'s borders</h3><ul class="ux-plain">'
+        + hosts.map((item) => line(item, item.host, 'Sits inside')).join('') + guests.map((item) => line(item, item.contained, 'Hosts')).join('') + '</ul>');
+    }
+    const neutral = neutrals.find((item) => item.faction === key);
+    if (neutral) {
+      const exceptions = [...new Set(neutral.exceptions.flat())];
+      blocks.push(`<h3 class="ratx-editor-sub">Neutral</h3><p class="ux-plain">Treated as neutral${exceptions.length ? `, except towards ${exceptions.map((code) => link(code, year)).join(', ')}` : ''}.</p>`);
+    }
+    if (blocks.length === 0) return '';
+    return `<section class="ratx-panel"><h2>Wars and alliances</h2><p class="ratx-help">From the faction diplomacy files, which MekHQ reads. Rows in effect in ${year} are highlighted.</p>${blocks.join('')}</section>`;
+  }
+
+  /** The camo pictures a "camos" value names: every picture in that folder, or the one picture. */
+  function camoFiles(value) {
+    if (!value) return [];
+    if (IMAGE_FILE.test(value)) return universe.images.camos.includes(value) ? [value] : [];
+    const prefix = `${value}/`;
+    return universe.images.camos.filter((path) => path.startsWith(prefix));
+  }
+
+  function camoHtml(entry, year) {
+    const folder = valueInYear(entry.data.camosChanges, year, entry.data.camos);
+    const files = camoFiles(folder);
+    if (files.length === 0) return '';
+    return `<section class="ratx-panel"><details class="ux-camo" data-camo="${esc(folder)}"><summary><h2>Camo</h2> `
+      + `<span class="ratx-hint">${files.length} pattern${files.length === 1 ? '' : 's'} in ${esc(folder)} · click to load them from mm-data</span></summary>`
+      + '<div class="ux-camo-strip"></div></details></section>';
+  }
+
+  /** Fills a camo strip when it is first opened, so the pictures are only fetched when asked for. */
+  function fillCamoStrip(details, showAll) {
+    const strip = details.querySelector('.ux-camo-strip');
+    const folder = details.dataset.camo;
+    const files = camoFiles(folder);
+    const shown = showAll ? files : files.slice(0, CAMO_FIRST_SHOWN);
+    const base = `${MM_DATA_RAW}${universe.images.camoFolder}/`;
+    const encodePath = (path) => path.split('/').map(encodeURIComponent).join('/');
+    const label = (path) => {
+      const inFolder = IMAGE_FILE.test(folder) ? path.split('/').pop() : path.slice(folder.length + 1);
+      return inFolder.replace(IMAGE_FILE, '').replace(/\//g, ' / ');
+    };
+    strip.innerHTML = shown.map((path) => `<figure><img src="${esc(base + encodePath(path))}" alt="" loading="lazy" width="84" height="72">`
+      + `<figcaption>${esc(label(path))}</figcaption></figure>`).join('')
+      + (files.length > shown.length ? `<button type="button" class="ratx-button-quiet" data-camo-all>Show all ${files.length}</button>` : '');
+    details.dataset.filled = '1';
+  }
+
+  /** Any value from the files as HTML: text, a list, a "name: value" map, or a list of those. */
+  function valueHtml(value, depth = 0) {
+    if (value === null || value === undefined || value === '') return '<span class="ratx-muted">empty</span>';
+    if (Array.isArray(value)) {
+      if (value.length === 0) return '<span class="ratx-muted">empty list</span>';
+      if (value.every((item) => typeof item !== 'object' || item === null)) return esc(value.join(', '));
+      return `<ol class="ux-value-list">${value.map((item) => `<li>${valueHtml(item, depth + 1)}</li>`).join('')}</ol>`;
+    }
+    if (typeof value === 'object') {
+      const pairs = Object.entries(value);
+      if (pairs.length === 0) return '<span class="ratx-muted">empty</span>';
+      const flat = pairs.every(([, item]) => typeof item !== 'object' || item === null);
+      if (flat && depth > 0) return pairs.map(([name, item]) => `<span class="ux-pair"><span class="ux-pair-name">${esc(name)}</span> ${esc(item)}</span>`).join(' ');
+      return `<dl class="ux-value-map">${pairs.map(([name, item]) => `<div><dt>${esc(name)}</dt><dd>${valueHtml(item, depth + 1)}</dd></div>`).join('')}</dl>`;
+    }
+    return esc(value);
+  }
+
+  function allFieldsHtml(entry) {
+    const rows = Object.entries(entry.data).map(([key, value]) => {
+      let shown = valueHtml(value);
+      if (key === 'color' && colorOf(entry)) shown = `<span class="ux-emblem ux-swatch is-small" style="background:${colorOf(entry)}"></span> ${shown}`;
+      const note = KEY_NOTES[key] ? esc(KEY_NOTES[key]) : '<span class="ratx-muted">No note for this key yet. Its value is shown as the file has it.</span>';
+      return `<tr><th scope="row"><code>${esc(key)}</code></th><td class="ux-value">${shown}</td><td class="ux-note">${note}</td></tr>`;
+    }).join('');
+    // Keys the file leaves out where the game is known to fill something in
+    const defaults = [];
+    if (!('yearsActive' in entry.data)) defaults.push(['yearsActive', 'the game treats it as always existing']);
+    if (!('ratingLevels' in entry.data)) defaults.push(['ratingLevels', 'the game uses a parent faction\'s scale']);
+    if (!('rankSystem' in entry.data)) defaults.push(['rankSystem', `the game uses ${asList(entry.data.tags).includes('CLAN') ? 'CLAN' : 'SLDF'}`]);
+    if (!('color' in entry.data)) defaults.push(['color', 'the game uses light grey']);
+    const defaultRows = defaults.map(([key, text]) => `<tr class="ux-default"><th scope="row"><code>${esc(key)}</code></th><td class="ux-value"><span class="ratx-muted">not set (${esc(text)})</span></td><td class="ux-note">${esc(KEY_NOTES[key] || '')}</td></tr>`).join('');
+    return `<section class="ratx-panel ratx-flush"><div class="ratx-panel-head"><h2>All fields</h2>`
+      + `<a class="ratx-button-quiet" href="${esc(MM_DATA_FILE + entry.file.split('/').map(encodeURIComponent).join('/'))}" target="_blank" rel="noopener">Open ${esc(entry.file.split('/').pop())} on GitHub</a></div>`
+      + '<p class="ratx-help ux-fields-help">Every key in this faction\'s file, in file order, with its value as written. Nothing is left out.</p>'
+      + '<div class="ratx-scroll"><table class="ratx-table ux-fields"><thead><tr><th scope="col">Key</th><th scope="col">Value</th><th scope="col">What the game uses it for</th></tr></thead>'
+      + `<tbody>${rows}${defaultRows}</tbody></table></div></section>`;
+  }
+
+  function renderDetail() {
+    const year = currentYear();
+    const key = hashParams().get('fac');
+    const entry = key ? entryByKey.get(key) : null;
+    if (!entry) {
+      $('ux-title').textContent = 'Factions';
+      $('ux-detail').innerHTML = `<div class="ratx-panel"><p class="ratx-muted">${key ? `There is no faction or command with the code ${esc(key)}.` : 'Pick a faction from the list.'}</p></div>`;
+      return;
+    }
+    const name = nameIn(entry, year);
+    $('ux-title').textContent = name;
+    const unitKeys = window.ratxUnitFactionKeys;
+    const rollButton = unitKeys && unitKeys.has(entry.key)
+      ? `<button type="button" class="ratx-button" data-roll-table="${esc(entry.key)}">Open its Roll table</button>`
+      : '';
+    const era = eraBadge(year);
+    $('ux-detail').innerHTML = `<section class="ratx-panel ux-head">${emblem(entry, year, 'is-large')}<div class="ux-head-text">`
+      + `<p class="ratx-eyebrow">${entry.isCommand ? 'Command' : esc(groupOf(entry))} · ${esc(entry.key)}</p><h2 class="ux-name">${esc(name)}</h2>`
+      + `${name !== entry.data.name && entry.data.name ? `<p class="ratx-hint">In the file as ${esc(entry.data.name)}</p>` : ''}</div>`
+      + `<div class="ux-head-side">${era}${rollButton}</div>${summaryHtml(entry, year)}</section>`
+      + tagsHtml(entry) + borrowHtml(entry, year) + commandsHtml(entry, year) + leadersHtml(entry, year)
+      + diplomacyHtml(entry, year) + camoHtml(entry, year) + allFieldsHtml(entry);
+  }
+
+  /**
+   * The era a year falls in, from the game's own eras.xml: each era runs up to, not including, its "end" year, and
+   * the one with no end is the last. Its badge is shown when the era names one the bundle has.
+   */
+  function eraBadge(year) {
+    const eras = universe.eras ? asList(universe.eras.list) : [];
+    const era = eras.find((candidate) => !candidate.end || year < Number(String(candidate.end).slice(0, 4)));
+    if (!era) return '';
+    const hasBadge = era.icon && universe.images.eraBadges.includes(era.icon);
+    return `<span class="ux-era">${hasBadge ? `<img src="${esc(`${DATA_URL}universe/eras/${era.icon}`)}" alt="" loading="lazy">` : ''}${esc(era.name)}</span>`;
+  }
+
+  // ---------------------------------------------------------------- sections and wiring
+  function showSection() {
+    const section = currentSection();
+    $('section-units').hidden = section !== 'units';
+    $('section-factions').hidden = section !== 'factions';
+    for (const button of document.querySelectorAll('.ratx-section[data-section]')) {
+      const isCurrent = button.dataset.section === section;
+      button.classList.toggle('is-current', isCurrent);
+      if (isCurrent) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+    }
+    // The "how the numbers are made" notes are about the roll tables; the data credits below them apply to both
+    for (const part of document.querySelectorAll('.ratx-about-grid, #ratx-about-title')) part.hidden = section !== 'units';
+  }
+
+  function renderFactions() {
+    if (!universe || currentSection() !== 'factions') return;
+    const year = currentYear();
+    $('ux-year').value = year;
+    $('ux-year-range').value = year;
+    renderList();
+    renderDetail();
+  }
+
+  function fillFacts() {
+    let entries = 0;
+    for (const file of universe.diplomacy) for (const list of Object.values(file.data)) entries += Array.isArray(list) ? list.length : 0;
+    const rows = [['Universe data', `mm-data ${String(universe.source.commit).slice(0, 7) || 'unknown'}`],
+      ['Factions', universe.factions.length], ['Commands', universe.commands.length],
+      ['Wars, alliances and other diplomacy entries', entries], ['Faction logos', universe.images.logos.length],
+      ['Camo patterns', asList(universe.images.camos).length]];
+    $('ratx-universe-build').innerHTML = rows.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('');
+  }
+
+  function wire() {
+    for (const button of document.querySelectorAll('.ratx-section[data-section]')) {
+      button.addEventListener('click', () => {
+        if (button.dataset.section === 'factions') setHash({ sec: 'factions', fac: hashParams().get('fac') || hashParams().get('f') });
+        else setHash({ sec: null });
+      });
+    }
+    const setYear = (value) => setHash({ year: clampYear(Number(value) || currentYear()) });
+    $('ux-year').min = $('ux-year-range').min = FIRST_YEAR;
+    $('ux-year').max = $('ux-year-range').max = LAST_YEAR;
+    $('ux-year').addEventListener('change', (event) => setYear(event.target.value));
+    // "change", not "input": each new year redraws the Units section too, which is too much work per drag step
+    $('ux-year-range').addEventListener('change', (event) => setYear(event.target.value));
+    $('ux-search').addEventListener('input', renderList);
+    $('ux-active-only').addEventListener('change', renderList);
+    // Any element naming a faction opens that faction's page; a command opens its own
+    $('section-factions').addEventListener('click', (event) => {
+      const rollButton = event.target.closest('[data-roll-table]');
+      if (rollButton) { setHash({ sec: null, view: 'table', f: rollButton.dataset.rollTable }); window.scrollTo({ top: 0 }); return; }
+      const camoAll = event.target.closest('[data-camo-all]');
+      if (camoAll) { fillCamoStrip(camoAll.closest('.ux-camo'), true); return; }
+      const target = event.target.closest('[data-faction]');
+      if (!target) return;
+      event.preventDefault();
+      setHash({ fac: target.dataset.faction });
+      if (target.closest('.ux-detail')) $('ux-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    $('section-factions').addEventListener('toggle', (event) => {
+      const details = event.target;
+      if (details.classList && details.classList.contains('ux-camo') && details.open && !details.dataset.filled) fillCamoStrip(details, false);
+    }, true);
+    window.addEventListener('hashchange', () => { showSection(); renderFactions(); });
+    // The unit data can arrive after a faction's page is drawn; redraw so its Roll table button appears
+    window.addEventListener('ratx-units-ready', renderFactions);
+  }
+
+  async function start() {
+    wire();
+    showSection();
+    try {
+      universe = await loadJson('universe/universe.json.gz');
+    } catch (error) {
+      $('ux-status').textContent = `Could not load the faction data: ${error.message}`;
+      $('ratx-universe-build').innerHTML = `<div><dt>Universe data</dt><dd>not loaded (${esc(error.message)})</dd></div>`;
+      return;
+    }
+    indexBundle();
+    fillFacts();
+    $('ux-status').hidden = true;
+    $('ux-layout').hidden = false;
+    renderFactions();
+  }
+
+  start();
+})();
