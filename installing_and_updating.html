@@ -49,7 +49,7 @@ title: Installing and Updating
       <div class="card-body">
         <div class="dl-tile-icon"><i class="fab fa-windows"></i></div>
         <h5 class="card-title">Windows</h5>
-        <p class="card-text dl-tile-note">64-bit Windows 10 or 11. Code-signed, <a href="#windows-signing">see below</a>.</p>
+        <p class="card-text dl-tile-note">64-bit Windows 10 or 11.</p>
         <div class="dl-tile-actions">
           <a class="dl-btn dl-btn-primary" href="{{ launcher_base }}-windows-x64.msi">
             <i class="fas fa-download"></i> Installer (.msi)
@@ -103,21 +103,6 @@ title: Installing and Updating
     </div>
   </div>
 </div>
-<div class="dl-callout mb-3" id="windows-signing">
-  <p class="mb-2">
-    <strong><i class="fab fa-windows"></i> Windows: the installer is code-signed.</strong>
-    The <code>.msi</code> has an Authenticode signature, and Windows shows the
-    publisher as <strong>David Nawton</strong>. If Windows shows
-    <strong>Unknown publisher</strong> instead, don't run it.
-  </p>
-  <p class="mb-0">
-    Want to be sure the file is ours? Compare its SHA-256 hash with the
-    <code>.sha256</code> file on the
-    <a href="https://github.com/MegaMek/mm-launcher/releases/tag/v{{ launcher }}">launcher release</a>.
-    In PowerShell: <code>Get-FileHash .\MegaMek-Launcher-{{ launcher }}-windows-x64.msi</code>.
-  </p>
-</div>
-
 <p class="text-center mb-4">
   <small>
     Checksums and older versions are on the
