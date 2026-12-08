@@ -220,6 +220,61 @@ title: Installing and Updating
 </div>
 
 
+<div class="row mb-5" id="upnp">
+  <div class="col">
+    <div class="card dl-card">
+      <div class="card-header">
+        <h4 class="mb-0"><i class="fas fa-network-wired"></i> Hosting a Game Online: UPnP</h4>
+      </div>
+      <div class="card-body">
+        <p class="card-text">
+          <strong>Coming in the next Experimental build and the next Core patch (as of December 8, 2026).</strong>
+          To host a game over the internet, your router must let other players
+          reach your computer on the game's port (2346 unless you changed it).
+          MegaMek can now ask your router to open that port for you, using UPnP.
+          No router settings to dig through.
+        </p>
+        <ol>
+          <li><strong>Host a game</strong> and wait until you are in the lobby</li>
+          <li>Open <strong>Game &rarr; Network Information</strong></li>
+          <li>Check the <strong>UPnP Status</strong> line. MegaMek asks your router whether the port is already open, so it shows <strong>Enabled</strong> or <strong>Disabled</strong></li>
+          <li>Press <strong>Enable/Disable UPnP</strong> to open the port, or to close it if it is already open</li>
+          <li>Tick <strong>Keep UPnP port mapping after MegaMek exits</strong> if you want the port to stay open. Leave it unticked and MegaMek closes the port when you quit</li>
+          <li>Press <strong>Show/Hide address</strong> next to <strong>Public IP Address</strong> and give that address to your friends. They join with it and the port</li>
+        </ol>
+        <p class="card-text">
+          Only the player hosting the game can use it; players who join don't need it.
+          Your router must have UPnP switched on. If MegaMek says it could not set it up,
+          forward the port by hand in your router's settings instead.
+          A dedicated server can't use UPnP; see <a href="{{ '/wiki/ded_servers.html' | relative_url }}">Dedicated Servers</a>.
+        </p>
+        <h5>Which address do I give out?</h5>
+        <ul>
+          <li><strong>Local IP Address</strong> only works for players on your own home network. Friends across the internet can't use it</li>
+          <li><strong>Public IP Address</strong> is the one friends over the internet need. MegaMek gets it by asking an outside website when the window opens. If it says <em>Could not obtain public IP address</em>, search the web for "what is my IP" instead</li>
+          <li><strong>Game Connected to</strong> is the address or name of the game you are in</li>
+        </ul>
+        <h5>Streaming, and keeping your address private</h5>
+        <p class="card-text">
+          Each address stays hidden until you press its <strong>Show/Hide address</strong> button,
+          and MegaMek shows them nowhere else. So you can stream the lobby without showing your
+          address on screen.
+        </p>
+        <p class="card-text mb-0">
+          Hiding it on screen doesn't hide it from the players who join. To connect, they need your
+          public address, or a web address that points to it. If you want them never to see your
+          home address, run a <a href="{{ '/dedicated-servers/docker.html' | relative_url }}">dedicated server at a hosting provider</a>
+          and have everyone join that. If your internet provider changes your address often, a
+          dynamic DNS service gives you a name that follows it, though it still points to your home address.
+          Already host another game with a name like that? Players can join MegaMek with the same name,
+          as long as MegaMek's port is open too.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+
 <div class='row mt-4'>
   <div class='col'>
     <h3 id="manual-install">Manual Install (Not recommended, use the launcher)</h3>

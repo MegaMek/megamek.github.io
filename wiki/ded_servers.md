@@ -42,4 +42,10 @@ The `-dedicated` argument is required in order to run the dedicated server. The 
 
 On macOS you can use the same commands. The `.tar.gz` archive is the same for every system, and `MegaMek.jar` is in its top folder. On Windows, you can also run `MegaMek.exe` from the Command Prompt with the `-dedicated`, `-port`, and `-password` options.
 
+#### Port forwarding and UPnP
+
+A dedicated server can't open its own router port. Forward the server's port (2346 unless you changed it) to the server's machine in your router's settings. A server at a hosting provider usually needs no router change, only its firewall opened. It also keeps your home address private: players connect to the provider's address, never yours.
+
+Coming in the next Experimental build and the next Core patch (as of December 8, 2026): if you only want to host a single game from your own computer, you may not need a dedicated server at all. Host the game, then in the lobby open **Game → Network Information**. The **UPnP Status** line shows whether your router already has the port open. Press **Enable/Disable UPnP** to open or close it. Tick **Keep UPnP port mapping after MegaMek exits** to leave the port open after you quit; leave it unticked and MegaMek closes the port when it exits. Your router must have UPnP switched on. See [Installing and Updating](/installing_and_updating.html#upnp) for more.
+
 If you would like a graphical interface for dedicated server management, you can also try out [AsTech](https://github.com/seem8/astech) on Linux/Mac systems. This program is not part of the MegaMek suite, but it does seem nifty.
