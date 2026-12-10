@@ -216,7 +216,7 @@ is expected.
 
 ### The full run line
 
-This is the command the MegaMek Team uses. It pins a version, keeps saves and
+This is the command the MegaMek Team used on its servers. It pins a version, keeps saves and
 custom files on the server, gives MegaMek 768M of memory and restarts it after
 a reboot:
 
@@ -249,7 +249,7 @@ line to it by hand instead.
 ### Scripts for running a server
 
 The [server-tools](https://github.com/MegaMek/megamek-docker-image/tree/master/server-tools) folder of the Docker image repository has the
-scripts the MegaMek Team uses: a web page that lists the saves, a daily restart
+scripts the MegaMek Team used on its servers: a web page that lists the saves, a daily restart
 when nobody is connected, Ubuntu upgrades, and moving a server from the
 [Installation](install.html) setup to Docker. Its README says which to run and
 in what order.
@@ -257,12 +257,12 @@ in what order.
 ## Quick setup on a new server
 
 On a fresh Ubuntu 24.04 server with nothing MegaMek on it, three scripts set up
-everything the MegaMek Team's own servers have:
+everything the MegaMek Team's own servers had:
 
 * MegaMek in Docker on the version you choose, with saves, custom data and logs
   kept on the server, a restart after a reboot, and live-restore
 * HTTPS, and a page that lists the saves at `https://<your server's name>/backup/`
-* a `/status` address the MegaMek websites can read (it answers once MegaMek
+* a `/status` address that shows who is playing (it answers once MegaMek
   has the `-statusport` option)
 * the firewall, a daily restart when nobody is playing, and nightly jobs that
   archive saves at 30 days and delete them at 90
@@ -310,9 +310,7 @@ Know this before you run the scripts, and tell your players:
 * **The status page** at `https://<your server>/status` shows the MegaMek
   version, whether a game is in the lobby or running, the round and phase, how
   many players, bots and observers are on, and whether there is a password. It
-  never shows names or addresses. Anyone can read it, and the megamek.org and
-  megamek.games pages may read it from a player's browser to show who is
-  playing. It only answers once MegaMek runs with the `-statusport` option.
+  never shows names or addresses. Anyone can read it. It only answers once MegaMek runs with the `-statusport` option.
 * **Let's Encrypt** gets your server's name and the email you give certbot.
   **The official image sends crash reports (Sentry) to the MegaMek team.**
   Nothing registers your server with megamek.org.
