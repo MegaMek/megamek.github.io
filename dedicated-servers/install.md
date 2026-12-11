@@ -297,7 +297,7 @@ to confirm.
 
 ## Looking After Your Server
 
-The MegaMek Team runs its own servers with a few small scripts. They are in the
+The MegaMek Team ran its own servers with a few small scripts. They are in the
 [server-tools](https://github.com/MegaMek/megamek-docker-image/tree/master/server-tools) folder of the Docker image repository, and they work on
 a server set up with this guide. Each script says what it will do, stops with
 "Nothing was changed" if something is not as expected. Most are safe to run again; the two
