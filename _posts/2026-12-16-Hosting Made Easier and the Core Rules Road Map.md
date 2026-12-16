@@ -148,6 +148,8 @@ If it doesn't turn on, your router either doesn't support UPnP or has it switche
 
 The full steps are on the [Installing and Updating]({{ '/installing_and_updating.html#upnp' | relative_url }}) page. And if your network just won't cooperate, you don't have to host at all. Find a game on one of the [community dedicated servers]({{ '/dedicated-servers/' | relative_url }}) instead.
 
+*Peace of Blake be with your packets, MekWarrior!*
+
 ## Part Two: The Core Rules Road Map
 
 MegaMek 0.51.01 has the first stage of the Catalyst Game Labs Core Rules in it. It's a huge job, so we've broken it into phases. As we work through them, we'll go back and refine the earlier phases where they need it.
