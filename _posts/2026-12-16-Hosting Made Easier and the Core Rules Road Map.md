@@ -102,14 +102,14 @@ MegaMek has had a **Network Information** screen since 0.51.0. If you haven't fo
 For the host, it shows you:
 
 - **Local IP Address.** This is how the devices in your house find your computer. Someone on the same network as you, in the same house say, uses it to connect. It's also the address you need if you set up port forwarding by hand.
-- **Public IP Address.** This is how the rest of the world finds your network. It's the one you give to friends who aren't in the room with you, or use to set up DNS forwarding.
+- **Public IP Address.** This is how the rest of the world finds your network. It's the one you give to friends who aren't in the room with you, or use to set up DNS forwarding. If an address starts with 192.168 or 10., it's a local one, and it only works inside your house.
 - **Game Connected to.** Where you're connected right now. For a host this may say "localhost", but it could also be an IP address or a name like megamek.org.
 
 There's a **Show/Hide** button on the addresses, just in case you're screen sharing or streaming. Nobody needs your home IP address turning up in a stream.
 
 ### Coming in the Next Patch: UPnP
 
-UPnP, or Universal Plug and Play, is a router standard that's been around for a couple of decades now. One of the things it does is set up port forwarding for you. That's the link between your public IP address and your computer's local IP address, on the MegaMek port. Starting in the next patch, MegaMek supports it, as long as your router does too and has it turned on.
+UPnP, or Universal Plug and Play, is a router standard that's been around for a couple of decades now. One of the things it does is set up port forwarding for you. That's the link between your public IP address and your computer's local IP address, on the MegaMek port (2346, unless you've changed it). Starting in the next patch, MegaMek supports it, as long as your router does too and has it turned on.
 
 It's off by default. We're not going to open a port on your router unless you ask us to. Only the host can turn it on, and only once you're hosting a game. Click **Enable/Disable UPnP** and MegaMek sets up the mapping. When you leave the game, MegaMek takes it down again. If you'd rather leave it in place, tick **Keep UPnP port mapping after MegaMek exits**.
 
@@ -126,7 +126,9 @@ MegaMek checks with your router every time you open the screen. If the mapping's
   <p>If UPnP was able to turn on, they can just connect to you. No other setup needed.</p>
 </div>
 
-If it doesn't turn on, your router either doesn't support UPnP or has it switched off. Check your router's settings, or set up port forwarding by hand using the Local IP Address the screen shows you. Either way, you're no longer digging through command prompts to find the numbers.
+If it doesn't turn on, your router either doesn't support UPnP or has it switched off. Check your router's settings, or set up port forwarding by hand. Forward port 2346 to the Local IP Address the screen shows you. Give that computer a reserved address in your router, so it doesn't change and break the forward, and let MegaMek through your firewall. Either way, you're no longer digging through command prompts to find the numbers.
+
+The full steps are on the [Installing and Updating]({{ '/installing_and_updating.html#upnp' | relative_url }}) page. And if your network just won't cooperate, you don't have to host at all. Find a game on one of the [community dedicated servers]({{ '/dedicated-servers/' | relative_url }}) instead.
 
 ## Part Two: The Core Rules Road Map
 
