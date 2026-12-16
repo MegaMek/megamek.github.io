@@ -184,7 +184,7 @@ Phase 1 is the one you're playing right now. If something in it looks wrong to y
 
 ---
 
-One question off the Discord, and one road map on the table. Now go host a game.
+One question off the Discord, and one road map on the table. When the patch lands, go host a game.
 
 Seyla!
 
