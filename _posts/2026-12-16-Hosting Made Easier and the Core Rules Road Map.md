@@ -42,6 +42,24 @@ tags: [megamek, mekhq, networking, upnp, development, rules, core-rules]
   line-height: 1.55;
 }
 
+/* Figures - same radius and accent edge as the boxes */
+.corerules-figure {
+  max-width: 900px;
+  margin: 1.75rem auto;
+}
+.corerules-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.corerules-caption {
+  text-align: center;
+  font-size: 0.9em;
+  font-style: italic;
+  margin-top: 0.6rem;
+  margin-bottom: 0;
+}
+
 /* Phase flowchart */
 .corerules-phases {
   max-width: 900px;
@@ -135,6 +153,14 @@ The full steps are on the [Installing and Updating]({{ '/installing_and_updating
 MegaMek 0.51.01 has the first stage of the Catalyst Game Labs Core Rules in it. It's a huge job, so we've broken it into phases. As we work through them, we'll go back and refine the earlier phases where they need it.
 
 Back in July, Hammer laid out the plan in [BattleTech Core Rules, and the Old Ones](https://megamek.org/announcements/development/2026/07/30/BattleTech-Core-Rules-and-the-Old-Ones.html). That post is still the place to go for the why. This one is the where-are-we-now.
+
+<div class="corerules-figure">
+  <img
+    src="{{ '/assets/images/posts/2026/2026-07-30-battletech-core-rules-and-the-old-ones/core-products-lineup.png' | relative_url }}"
+    alt="The BattleTech Starter Box, Core Box, and Core Rulebook"
+  />
+  <p class="corerules-caption">Want the rules MegaMek is following at your own table? Catalyst has the <a href="https://store.catalystgamelabs.com/products/battletech-starter-box">Starter Box</a>, the <a href="https://store.catalystgamelabs.com/products/battletech-core-box">Core Box</a>, and the <a href="https://store.catalystgamelabs.com/products/battletech-core-rulebook?variant=52285663445280">Core Rulebook</a>.</p>
+</div>
 
 ### Total Warfare and Core, Side by Side
 
