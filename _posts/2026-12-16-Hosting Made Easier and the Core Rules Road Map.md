@@ -95,7 +95,7 @@ We wanted to make that easier for you without making it any less safe. So we've 
 
 ### The Network Information Screen
 
-Starting in 0.51.01, there's a new **Network Information** screen. You'll find it on the **Game** menu.
+MegaMek has had a **Network Information** screen since 0.51.0. If you haven't found it yet, it's on the **Game** menu.
 
 <!-- Screenshot of the Network Information dialog goes here. -->
 
@@ -107,19 +107,19 @@ For the host, it shows you:
 
 There's a **Show/Hide** button on the addresses, just in case you're screen sharing or streaming. Nobody needs your home IP address turning up in a stream.
 
-### And Now for Something New: UPnP
+### Coming in the Next Patch: UPnP
 
-UPnP, or Universal Plug and Play, is a router standard that's been around for a couple of decades now. One of the things it does is set up port forwarding for you. That's the link between your public IP address and your computer's local IP address, on the MegaMek port. MegaMek now supports it, as long as your router does too and has it turned on.
+UPnP, or Universal Plug and Play, is a router standard that's been around for a couple of decades now. One of the things it does is set up port forwarding for you. That's the link between your public IP address and your computer's local IP address, on the MegaMek port. Starting in the next patch, MegaMek supports it, as long as your router does too and has it turned on.
 
-It's off by default. We're not going to open a port on your router unless you ask us to. Click **Enable UPnP** and MegaMek sets up the mapping. When the game ends, MegaMek takes it down again. If you'd rather leave it in place between games, tick the box to keep the mapping.
+It's off by default. We're not going to open a port on your router unless you ask us to. Only the host can turn it on, and only once you're hosting a game. Click **Enable/Disable UPnP** and MegaMek sets up the mapping. When you leave the game, MegaMek takes it down again. If you'd rather leave it in place, tick **Keep UPnP port mapping after MegaMek exits**.
 
-MegaMek checks the mapping every time you open the screen. If it's already set up, it'll say **Enabled**.
+MegaMek checks with your router every time you open the screen. If the mapping's already there, the status says **Enabled**, and the keep box is ticked for you, so MegaMek won't take down a mapping it didn't set up.
 
 <div class="corerules-callout">
   <h3><i class="fas fa-bolt"></i> So What You're Saying Is...</h3>
   <ol>
-    <li>Open <strong>Game</strong>, then <strong>Network Information</strong>.</li>
-    <li>Click <strong>Enable UPnP</strong>.</li>
+    <li>Host a game, then open <strong>Game</strong>, then <strong>Network Information</strong>.</li>
+    <li>Click <strong>Enable/Disable UPnP</strong>.</li>
     <li>Show your <strong>Public IP Address</strong>.</li>
     <li>Send that number to your friends.</li>
   </ol>
