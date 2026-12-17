@@ -60,6 +60,15 @@ tags: [megamek, mekhq, networking, upnp, development, rules, core-rules]
   margin-bottom: 0;
 }
 
+/* Screenshots: shown at their own size, with the accent frame */
+.corerules-figure-narrow {
+  max-width: 575px;
+}
+.corerules-figure-shot img {
+  border: 1px solid var(--accent-color);
+  border-radius: 8px;
+}
+
 /* Phase flowchart */
 .corerules-phases {
   max-width: 900px;
@@ -115,7 +124,13 @@ We wanted to make that easier for you without making it any less safe. So we've 
 
 MegaMek has had a **Network Information** screen since 0.51.0. If you haven't found it yet, it's on the **Game** menu.
 
-<!-- Screenshot of the Network Information dialog goes here. -->
+<div class="corerules-figure corerules-figure-narrow corerules-figure-shot">
+  <img
+    src="{{ '/assets/images/posts/2026/2026-12-16-hosting-made-easier-and-the-core-rules-road-map/network-information.png' | relative_url }}"
+    alt="The Network Information screen with the local and public addresses blacked out, UPnP Status Disabled, and a message saying UPnP could not be set up"
+  />
+  <p class="corerules-caption">The Network Information screen, addresses blacked out. That message is what you'll see if your router won't do UPnP.</p>
+</div>
 
 For the host, it shows you:
 
