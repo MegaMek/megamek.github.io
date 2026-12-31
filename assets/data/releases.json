@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-30",
+  "updated": "2026-12-31",
   "repos": {
     "megamek": [
       {
@@ -7,14 +7,14 @@
         "name": "MegaMek 0.51.02.4 (Experimental)",
         "date": "2026-12-30",
         "prerelease": true,
-        "downloads": 9
+        "downloads": 12
       },
       {
         "tag": "v0.51.01.17",
         "name": "MegaMek 0.51.01.17",
         "date": "2026-12-24",
         "prerelease": false,
-        "downloads": 389
+        "downloads": 474
       },
       {
         "tag": "v0.51.02.3",
@@ -28,7 +28,7 @@
         "name": "MegaMek 0.51.02.2 (Experimental)",
         "date": "2026-12-16",
         "prerelease": true,
-        "downloads": 33
+        "downloads": 35
       },
       {
         "tag": "v0.51.02.1",
@@ -42,14 +42,14 @@
         "name": "MegaMek 0.51.01.16",
         "date": "2026-12-05",
         "prerelease": false,
-        "downloads": 1224
+        "downloads": 1240
       },
       {
         "tag": "v0.51.01.15",
         "name": "MegaMek 0.51.01.15",
         "date": "2026-11-28",
         "prerelease": false,
-        "downloads": 639
+        "downloads": 653
       },
       {
         "tag": "v0.51.01.14",
@@ -84,7 +84,7 @@
         "name": "MegaMek 0.51.01.9 (Experimental)",
         "date": "2026-11-18",
         "prerelease": true,
-        "downloads": 19
+        "downloads": 20
       },
       {
         "tag": "v0.51.01.10",
@@ -161,7 +161,7 @@
         "name": "v0.51.0-Development",
         "date": "2026-06-06",
         "prerelease": false,
-        "downloads": 3260
+        "downloads": 3263
       },
       {
         "tag": "v0.50.12",
@@ -238,14 +238,14 @@
         "name": "v0.50.0-Development",
         "date": "2024-09-01",
         "prerelease": false,
-        "downloads": 598
+        "downloads": 600
       },
       {
         "tag": "v0.49.20",
         "name": "v0.49.20-Development",
         "date": "2024-06-28",
         "prerelease": false,
-        "downloads": 504
+        "downloads": 506
       },
       {
         "tag": "v0.49.19.1",
@@ -280,7 +280,7 @@
         "name": "v0.49.17 Development Snapshot",
         "date": "2023-12-31",
         "prerelease": false,
-        "downloads": 561
+        "downloads": 562
       },
       {
         "tag": "v0.49.16",
@@ -322,7 +322,7 @@
         "name": "v0.49.11 Development Snapshot",
         "date": "2022-12-22",
         "prerelease": false,
-        "downloads": 1030
+        "downloads": 1032
       },
       {
         "tag": "v0.49.10",
@@ -357,7 +357,7 @@
         "name": "v0.49.6 Development Snapshot",
         "date": "2021-12-31",
         "prerelease": false,
-        "downloads": 581
+        "downloads": 583
       },
       {
         "tag": "v0.49.5",
@@ -378,7 +378,7 @@
         "name": "v0.49.3 Development Snapshot",
         "date": "2021-08-24",
         "prerelease": false,
-        "downloads": 588
+        "downloads": 590
       },
       {
         "tag": "v0.49.2",
@@ -427,7 +427,7 @@
         "name": "v0.47.15 Development Snapshot (Release Candidate 1)",
         "date": "2020-12-15",
         "prerelease": false,
-        "downloads": 234
+        "downloads": 236
       },
       {
         "tag": "v0.47.14",
@@ -525,7 +525,7 @@
         "name": "v0.47.2 Development Snapshot",
         "date": "2019-11-15",
         "prerelease": false,
-        "downloads": 421
+        "downloads": 422
       },
       {
         "tag": "v0.47.1",
@@ -581,7 +581,7 @@
         "name": "v0.45.2 Development Snapshot",
         "date": "2018-11-18",
         "prerelease": false,
-        "downloads": 825
+        "downloads": 827
       },
       {
         "tag": "v0.45.1",
@@ -828,7 +828,7 @@
         "name": "MegaMekLab 0.51.02.4 (Experimental)",
         "date": "2026-12-30",
         "prerelease": true,
-        "downloads": 3
+        "downloads": 8
       },
       {
         "tag": "v0.51.02.3",
@@ -842,7 +842,7 @@
         "name": "MegaMekLab 0.51.01.17",
         "date": "2026-12-24",
         "prerelease": false,
-        "downloads": 225
+        "downloads": 265
       },
       {
         "tag": "v0.51.02.2",
@@ -975,7 +975,7 @@
         "name": "v0.51.0-Development",
         "date": "2026-06-06",
         "prerelease": false,
-        "downloads": 3224
+        "downloads": 3230
       },
       {
         "tag": "v0.50.12",
@@ -1052,7 +1052,7 @@
         "name": "v0.50.0-Development",
         "date": "2024-09-01",
         "prerelease": false,
-        "downloads": 465
+        "downloads": 469
       },
       {
         "tag": "v0.49.20",
@@ -1185,7 +1185,7 @@
         "name": "v0.49.3 Development Snapshot",
         "date": "2021-08-24",
         "prerelease": false,
-        "downloads": 427
+        "downloads": 431
       },
       {
         "tag": "v0.49.2",
@@ -1642,7 +1642,7 @@
         "name": "MekHQ 0.51.02.4 (Experimental)",
         "date": "2026-12-30",
         "prerelease": true,
-        "downloads": 5
+        "downloads": 16
       },
       {
         "tag": "v0.51.02.3",
@@ -1656,28 +1656,28 @@
         "name": "MekHQ 0.51.01.17",
         "date": "2026-12-24",
         "prerelease": false,
-        "downloads": 1204
+        "downloads": 1373
       },
       {
         "tag": "v0.51.02.2",
         "name": "MekHQ 0.51.02.2 (Experimental)",
         "date": "2026-12-16",
         "prerelease": true,
-        "downloads": 43
+        "downloads": 45
       },
       {
         "tag": "v0.51.02.1",
         "name": "MekHQ 0.51.02.1 (Experimental)",
         "date": "2026-12-09",
         "prerelease": true,
-        "downloads": 55
+        "downloads": 57
       },
       {
         "tag": "v0.51.01.16",
         "name": "MekHQ 0.51.01.16",
         "date": "2026-12-05",
         "prerelease": false,
-        "downloads": 3814
+        "downloads": 3816
       },
       {
         "tag": "v0.51.01.15",
@@ -1726,7 +1726,7 @@
         "name": "MekHQ 0.51.01.10 (Experimental)",
         "date": "2026-11-18",
         "prerelease": true,
-        "downloads": 88
+        "downloads": 89
       },
       {
         "tag": "v0.51.01.8",
@@ -1789,7 +1789,7 @@
         "name": "v0.51.0-Development",
         "date": "2026-06-06",
         "prerelease": false,
-        "downloads": 15913
+        "downloads": 15914
       },
       {
         "tag": "v0.50.12",
@@ -1803,7 +1803,7 @@
         "name": "v0.50.11-Development",
         "date": "2025-12-30",
         "prerelease": false,
-        "downloads": 14551
+        "downloads": 14553
       },
       {
         "tag": "v0.50.10",
@@ -2363,7 +2363,7 @@
         "name": "v0.41.24",
         "date": "2016-10-06",
         "prerelease": false,
-        "downloads": 403
+        "downloads": 404
       },
       {
         "tag": "v0.3.33",
