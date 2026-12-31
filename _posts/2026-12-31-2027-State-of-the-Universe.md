@@ -488,12 +488,12 @@ I'm still stepping back as project lead. I've been actively involved with these 
 
 As for AI, here's where I stand. To be honest with you, I still think it's a tool, and for a small team of volunteers it's a force multiplier. It doesn't decide what gets built and it doesn't decide what goes in, because people do both of those. I'm not blind to the rest of it, either. AI is costing people jobs and it's hard on the environment, and it's also helping doctors catch cancers they would've missed. Two things can be true at once. But we're a little project of volunteers making a game, to give people some enjoyment in a world that doesn't have a lot of it right now, and for us I think using it outweighs the risks and the costs.
 
-You do get a say in the parts you can see, though, and that means the portraits and the unit fluff. The portraits are already an optional download. We still plan to take the AI-written fluff out, but we've decided to ask you first. We're planning two polls on our Discord, one for each, and both will give you the same five choices:
+You do get a say in the parts you can see, though, and that means the portraits and the unit fluff. The portraits are already an optional download. We still plan to take the AI-assisted fluff out, but we've decided to ask you first. We're planning two polls on our Discord, one for each, and both will give you the same five choices:
 
-- Include it and turn it on by default.
-- Include it, but leave it turned off.
-- Take it out and offer it as a separate download.
-- Take it out and never offer it again.
+- Include it, turned on by default.
+- Include it, turned off by default.
+- Leave it out, but offer it as a separate download.
+- Leave it out and stop offering it.
 - I don't mind either way.
 
 The polls are how we'll find out where our players really stand, and we'll decide what happens to the portrait pack and the unit fluff from the results. That decision belongs to the people who play these programs and talk to us on our Discord. It won't be made by whoever shouts the loudest somewhere else.
