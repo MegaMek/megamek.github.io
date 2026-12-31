@@ -1,0 +1,441 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
+
+<style>
+/*
+ * 0.51.01 release notes: a "tactical readout" skin on top of the site theme.
+ * Light mode is the default; [data-theme="dark"] (set by the site's toggle)
+ * swaps the palette. Everything is scoped to .rn so the site chrome and the
+ * draft's working notes outside the wrapper are untouched.
+ */
+.rn {
+  --rn-accent: var(--accent-color);
+  --rn-alt: var(--accent-color-alternate);
+  --rn-amber: #a65800;
+  --rn-amber-soft: rgba(230, 140, 0, 0.13);
+  --rn-line: rgba(0, 0, 160, 0.28);
+  --rn-panel: rgba(255, 255, 255, 0.38);
+  --rn-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  /* Chakra Petch is the big "cockpit" face, kept to the hero title and the
+     program nameplates. Its D and O are near-identical in capitals, so every
+     smaller label uses Barlow Semi Condensed, which keeps them distinct. */
+  --rn-brand: "Chakra Petch", "Source Sans Pro", "Trebuchet MS", sans-serif;
+  --rn-display: "Barlow Semi Condensed", "Source Sans Pro", "Trebuchet MS", sans-serif;
+  counter-reset: rn-fig;
+}
+[data-theme="dark"] .rn {
+  --rn-amber: #f89406;
+  --rn-amber-soft: rgba(248, 148, 6, 0.12);
+  --rn-line: rgba(255, 250, 205, 0.22);
+  --rn-panel: rgba(0, 0, 0, 0.22);
+  --rn-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- Hero: always dark, like the site header ---------- */
+.rn-hero {
+  position: relative;
+  margin: 0.5rem 0 2.5rem;
+  padding: 2rem 1.75rem 2.25rem;
+  color: #dadfe1;
+  background-image: url("{{ '/assets/images/site/backgrounds/hexellence.png' | relative_url }}"),
+    linear-gradient(135deg, #0d1117 0%, #1b2430 60%, #2a2416 100%);
+  clip-path: polygon(0 0, calc(100% - 32px) 0, 100% 32px, 100% 100%, 32px 100%, 0 calc(100% - 32px));
+  box-shadow: var(--rn-shadow);
+  text-align: center;
+}
+.rn-hero::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 7px;
+  background: repeating-linear-gradient(-45deg, #f89406 0 12px, #14171c 12px 24px);
+}
+.rn-hero-kicker {
+  font-family: var(--rn-display);
+  font-weight: 600;
+  font-size: 0.85rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: #f89406;
+  margin-bottom: 0.35rem;
+}
+.rn-hero-title {
+  font-family: var(--rn-brand);
+  font-weight: 700;
+  font-size: clamp(2.4rem, 8vw, 4.2rem);
+  line-height: 1;
+  color: #fffacd;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 18px rgba(255, 215, 0, 0.25);
+  margin: 0;
+}
+.rn-hero-sub {
+  font-family: var(--rn-display);
+  font-weight: 500;
+  font-size: clamp(1rem, 3vw, 1.35rem);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin: 0.6rem 0 0.4rem;
+}
+
+/* ---------- Headings ---------- */
+.rn h2,
+.rn h3,
+.rn h4 {
+  font-family: var(--rn-display);
+  scroll-margin-top: 90px;
+}
+/* App nameplates */
+.rn h2 {
+  font-family: var(--rn-brand);
+  position: relative;
+  margin: 3.25rem 0 1.5rem;
+  padding: 0.7rem 1.25rem 0.6rem;
+  font-weight: 700;
+  font-size: clamp(1.5rem, 4.5vw, 2.1rem);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rn-accent);
+  background: var(--card-color);
+  border-top: 3px solid var(--rn-amber);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+  box-shadow: var(--rn-shadow);
+}
+/* Program nameplates carry the program's hex logo */
+.rn h2.rn-app {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+.rn h2.rn-app::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 72px;
+  height: 72px;
+  background: center / contain no-repeat;
+}
+#megamek.rn-app::before { background-image: url("{{ '/assets/images/site/icons/launcher/MegaMek.png' | relative_url }}"); }
+#megameklab.rn-app::before { background-image: url("{{ '/assets/images/site/icons/launcher/MegaMekLab.png' | relative_url }}"); }
+#mekhq.rn-app::before { background-image: url("{{ '/assets/images/site/icons/launcher/MekHQ.png' | relative_url }}"); }
+.rn h3 {
+  margin: 2.25rem 0 0.9rem;
+  padding: 0.15rem 0 0.15rem 0.75rem;
+  font-weight: 600;
+  font-size: 1.3rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-left: 4px solid var(--rn-amber);
+}
+.rn h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 1.75rem 0 0.6rem;
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rn-alt);
+}
+.rn h4::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.8em;
+  height: 0.9em;
+  background: var(--rn-amber);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.rn h4::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--rn-line);
+}
+
+/* The site's crosshair bullets need Font Awesome's solid weight to draw */
+.rn ul li::before {
+  font-weight: 900;
+  font-size: 0.8em;
+  color: var(--rn-amber);
+}
+/* Bold lead-ins on list points read like readout labels */
+.rn li > strong:first-child {
+  color: var(--rn-accent);
+}
+.rn li {
+  margin-bottom: 0.3rem;
+}
+
+/* Section break: segmented rail */
+.rn hr {
+  height: 4px;
+  margin: 2.75rem 0;
+  border: 0;
+  opacity: 1;
+  background: repeating-linear-gradient(90deg, var(--rn-line) 0 28px, transparent 28px 36px);
+}
+
+/* ---------- Callouts ---------- */
+.corerules-callout {
+  position: relative;
+  max-width: 900px;
+  margin: 1.75rem auto;
+  padding: 1.15rem 1.5rem 1.25rem;
+  background-color: var(--card-color);
+  border: 1px solid var(--rn-line);
+  border-left: 4px solid var(--rn-accent);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+  box-shadow: var(--rn-shadow);
+}
+.corerules-callout > :last-child {
+  margin-bottom: 0;
+}
+.corerules-callout-title {
+  font-family: var(--rn-display);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--rn-accent);
+  margin-bottom: 0.6rem;
+}
+.corerules-callout.release-warning {
+  border-left-color: var(--rn-amber);
+  background-image: linear-gradient(var(--rn-amber-soft), var(--rn-amber-soft));
+}
+.corerules-callout.release-warning .corerules-callout-title {
+  color: var(--rn-amber);
+}
+.corerules-callout.release-warning .release-questions p {
+  font-style: italic;
+  margin-bottom: 0.35rem;
+}
+
+/* ---------- Figures: targeting brackets ---------- */
+.corerules-figure {
+  counter-increment: rn-fig;
+  max-width: 900px;
+  margin: 2rem auto;
+  padding: 10px;
+  background:
+    linear-gradient(var(--rn-amber), var(--rn-amber)) left top / 22px 2px no-repeat,
+    linear-gradient(var(--rn-amber), var(--rn-amber)) left top / 2px 22px no-repeat,
+    linear-gradient(var(--rn-amber), var(--rn-amber)) right top / 22px 2px no-repeat,
+    linear-gradient(var(--rn-amber), var(--rn-amber)) right top / 2px 22px no-repeat,
+    linear-gradient(var(--rn-amber), var(--rn-amber)) left bottom / 22px 2px no-repeat,
+    linear-gradient(var(--rn-amber), var(--rn-amber)) left bottom / 2px 22px no-repeat,
+    linear-gradient(var(--rn-amber), var(--rn-amber)) right bottom / 22px 2px no-repeat,
+    linear-gradient(var(--rn-amber), var(--rn-amber)) right bottom / 2px 22px no-repeat;
+}
+.corerules-figure img,
+.corerules-figure video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rn-line);
+  background: #000;
+}
+.corerules-caption {
+  margin: 0.65rem 0 0;
+  font-size: 0.92em;
+  font-style: italic;
+  text-align: center;
+}
+.corerules-caption::before {
+  content: "Fig. " counter(rn-fig) " //";
+  margin-right: 0.45rem;
+  font-family: var(--rn-display);
+  font-style: normal;
+  font-weight: 600;
+  font-size: 0.85em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rn-amber);
+}
+
+/* ---------- By-the-numbers readout ---------- */
+.release-numbers-wrap {
+  overflow-x: auto;
+  margin: 1.75rem 0;
+}
+.release-numbers {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--rn-line);
+  border-top: 3px solid var(--rn-amber);
+  font-variant-numeric: tabular-nums;
+  background: var(--rn-panel);
+}
+.release-numbers caption {
+  caption-side: bottom;
+  padding-top: 0.55rem;
+  font-style: italic;
+  text-align: center;
+  color: inherit;
+  opacity: 0.85;
+}
+.release-numbers th,
+.release-numbers td {
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--rn-line);
+  white-space: nowrap;
+}
+.release-numbers thead th {
+  font-family: var(--rn-display);
+  font-weight: 600;
+  font-size: 0.85rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: right;
+  color: var(--rn-accent);
+  background-color: var(--card-color);
+}
+.release-numbers th[scope="row"],
+.release-numbers thead th:first-child {
+  text-align: left;
+}
+.release-numbers td {
+  text-align: right;
+  font-family: var(--rn-display);
+  font-weight: 500;
+}
+.release-numbers tfoot th,
+.release-numbers tfoot td {
+  font-weight: 700;
+  color: var(--rn-accent);
+  background-color: var(--card-color);
+  border-bottom: none;
+}
+
+/* ---------- Thank You panel ---------- */
+.rn-thanks {
+  margin: 2.5rem 0;
+  padding: 0.25rem 1.75rem 1.5rem;
+  background-color: var(--rn-panel);
+  border: 1px solid var(--rn-line);
+  border-top: 3px solid var(--rn-amber);
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
+  box-shadow: var(--rn-shadow);
+}
+.rn .rn-thanks h2 {
+  margin-top: 1.25rem;
+}
+.rn-thanks-sign {
+  margin: 1.25rem 0 0;
+  text-align: right;
+  font-family: var(--rn-display);
+  font-weight: 600;
+  font-size: 1.15rem;
+  letter-spacing: 0.08em;
+  color: var(--rn-accent);
+}
+.rn-thanks-sign::before {
+  content: "- ";
+}
+
+/* ---------- One more thing: an intercepted transmission ---------- */
+.rn-onemore {
+  max-width: 720px;
+  margin: 2rem auto 1rem;
+  padding: 1.25rem 1.5rem 1.4rem;
+  color: #ffd27a;
+  background-color: #0d1117;
+  background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px);
+  border: 1px solid rgba(248, 148, 6, 0.55);
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  box-shadow: 0 0 18px rgba(248, 148, 6, 0.18);
+  text-align: center;
+}
+.rn-onemore-kicker {
+  margin: 0;
+  font-family: var(--rn-display);
+  font-weight: 600;
+  font-size: 0.78rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #f89406;
+}
+.rn-onemore-title {
+  margin: 0.2rem 0 0.9rem;
+  font-family: var(--rn-brand);
+  font-weight: 700;
+  font-size: 1.5rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fffacd;
+}
+.rn-onemore-text {
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font-family: "Courier New", Consolas, monospace;
+  font-size: 1rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: left;
+  display: inline-block;
+}
+
+/* ---------- Sign-off ---------- */
+.rn-signoff {
+  margin: 2.5rem 0 1rem;
+  text-align: center;
+  font-family: var(--rn-display);
+  font-weight: 700;
+  font-size: 1.6rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--rn-amber);
+}
+
+@media (max-width: 576px) {
+  .rn-hero {
+    padding: 1.5rem 1rem 1.9rem;
+  }
+  .rn-hero-kicker {
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+  }
+  .rn h2 {
+    letter-spacing: 0.08em;
+  }
+  .rn h2.rn-app::before {
+    width: 50px;
+    height: 50px;
+  }
+  .corerules-callout {
+    padding: 1rem 1.1rem 1.1rem;
+  }
+}
+</style>
+
+<style>
+/* State of the Universe additions on top of the release-notes skin */
+#mekbay.rn-app::before { background-image: url("{{ '/assets/images/site/mekbay-logo.png' | relative_url }}"); }
+.release-numbers.rn-text td { text-align: left; white-space: normal; }
+.release-numbers.rn-text thead th { text-align: left; }
+.release-numbers.rn-wrap th[scope="row"] { white-space: normal; width: 50%; }
+.release-numbers.rn-wrap th, .release-numbers.rn-wrap td { padding-left: 0.6rem; padding-right: 0.6rem; }
+.rn-quote {
+  max-width: 760px;
+  margin: 2rem auto;
+  padding: 0.4rem 1.5rem;
+  border-left: 4px solid var(--rn-amber);
+  border-right: 4px solid var(--rn-amber);
+  font-family: var(--rn-display);
+  font-weight: 600;
+  font-size: 1.45rem;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--rn-accent);
+}
+@media (max-width: 600px) { .rn-quote { font-size: 1.2rem; padding: 0.3rem 1rem; } }
+.corerules-figure.rn-small { max-width: 540px; margin-left: auto; margin-right: auto; }
+</style>
+
